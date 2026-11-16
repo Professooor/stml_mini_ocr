@@ -2,6 +2,7 @@ import shutil
 import uuid
 import json
 import threading
+import time
 
 from app import config
 from app.errors import ServiceError
@@ -62,7 +63,16 @@ def write_json(path, data):
     """Save a dict as JSON safely: write a temp file, then swap it in at once."""
     temp_path = path.with_name(path.name + ".tmp")
     temp_path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    temp_path.replace(path)
+    # On Windows the swap is refused ("Access is denied") while someone else has the file open for a
+    # moment, e.g. the browser asking for OCR progress or the antivirus scanning it. Wait a little and try again.
+    for attempt in range(10):
+        try:
+            temp_path.replace(path)
+            return
+        except PermissionError:
+            if attempt == 9:
+                raise
+            time.sleep(0.1)
 
 
 def read_json(path):
