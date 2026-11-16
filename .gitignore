@@ -1,0 +1,15 @@
+# Secrets: database password, our own NTN / STRN (copy .env.example to .env on every machine)
+.env
+
+# Documents, invoices and OCR results of real users
+storage/
+
+# Machine-made files
+logs/
+backup/
+dist/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+models/paddlex_cache/

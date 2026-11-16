@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+
+{% block title %}Import{% endblock %}
+{% block page_name %}upload{% endblock %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ root_path }}/static/css/upload.css?v={{ static_version }}">
+{% endblock %}
+
+{% block content %}
+<h1 class="visually-hidden">Upload a document</h1>
+
+<div class="upload-layout">
+    <!-- Left: file selection and settings -->
+    <section class="card upload-card" aria-labelledby="upload-card-title">
+        <div class="card__header">
+            <h2 class="card__title" id="upload-card-title">
+                <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg>Select document
+            </h2>
+            <span class="text-muted upload-card__limit">One file at a time &middot; up to {{ max_upload_mb }} MB</span>
+        </div>
+
+        <form id="upload-form" class="card__body upload-form" novalidate
+              data-allowed-extensions="{{ allowed_extensions | join(',') }}"
+              data-max-upload-mb="{{ max_upload_mb }}">
+
+            <section class="form-section" aria-labelledby="section-document">
+                <h3 class="form-section__label" id="section-document">Document</h3>
+            <!-- Drop zone. The real file input stays focusable for keyboard users. -->
+            <div class="dropzone" id="dropzone">
+                <input class="dropzone__input" type="file" id="document-file" name="file"
+                       accept="{{ allowed_extensions | join(',') }}">
+                <label class="dropzone__label" for="document-file">
+                    <svg class="dropzone__art" viewBox="0 0 150 130" aria-hidden="true">
+                        <path class="dz-folder-back" d="M20 14h42l8 8h42a6 6 0 0 1 6 6v76a6 6 0 0 1-6 6H26a6 6 0 0 1-6-6z"/>
+                        <g class="dz-papers">
+                            <rect class="dz-paper dz-paper--1" x="28" y="24" width="50" height="64" rx="4" transform="rotate(-11 53 56)"/>
+                            <rect class="dz-paper dz-paper--2" x="46" y="18" width="54" height="66" rx="4" transform="rotate(-3 73 51)"/>
+                            <rect class="dz-paper dz-paper--3" x="64" y="24" width="48" height="60" rx="4" transform="rotate(6 88 54)"/>
+                        </g>
+                        <path class="dz-folder-front" d="M22 56a6 6 0 0 1 6-6h76a6 6 0 0 1 6 8l-10 46a6 6 0 0 1-6 6H30a8 8 0 0 1-8-8z"/>
+                    </svg>
+                    <span class="dropzone__title">Drag your document here to start uploading.</span>
+                    <span class="dropzone__title dropzone__title--drop" aria-hidden="true">Release to upload</span>
+                    <span class="dropzone__or" aria-hidden="true">OR</span>
+                    <span class="dropzone__button">Browse files</span>
+                </label>
+            </div>
+
+            <!-- Short "file received" animation shown right after a drop or browse -->
+            <div class="file-loader" id="file-loader" role="status" aria-live="polite" hidden>
+                <div class="busy-overlay__ring file-loader__ring">
+                    <svg class="busy-overlay__arc" viewBox="0 0 100 100" aria-hidden="true">
+                        <circle class="busy-overlay__track" cx="50" cy="50" r="44"></circle>
+                        <circle class="busy-overlay__value" id="file-loader-arc" cx="50" cy="50" r="44"
+                                pathLength="100" stroke-dasharray="0 100"></circle>
+                    </svg>
+                    <span class="busy-overlay__percent file-loader__percent" id="file-loader-percent">0%</span>
+                </div>
+                <p class="file-loader__name" id="file-loader-name"></p>
+            </div>
+
+            <!-- Selected file -->
+            <div class="file-preview" id="file-preview" hidden>
+                <span class="file-preview__icon" id="file-preview-icon" aria-hidden="true"></span>
+                <div class="file-preview__body">
+                    <p class="file-preview__name" id="file-name"></p>
+                    <p class="file-preview__meta" id="file-meta"></p>
+                </div>
+                <button type="button" class="button button--ghost button--icon" id="file-clear"
+                        aria-label="Remove selected file" title="Remove selected file">
+                    <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+                </button>
+            </div>
+            </section>
+
+            <section class="form-section" aria-labelledby="section-quality">
+                <h3 class="form-section__label" id="section-quality">Conversion quality</h3>
+            <!-- DPI -->
+            <div class="dpi-field" id="dpi-field">
+                <div class="dpi-field__header">
+                    <div class="dpi-field__heading">
+                        <span class="dpi-field__badge" aria-hidden="true">
+                            <svg class="icon"><use href="#i-sliders"></use></svg>
+                        </span>
+                        <div class="dpi-field__titles">
+                            <label class="dpi-field__label" for="pdf-dpi">PDF conversion DPI</label>
+                            <span class="dpi-field__quality" id="dpi-quality"></span>
+                        </div>
+                    </div>
+                    <div class="dpi-field__value">
+                        <input class="dpi-field__number" type="number" id="pdf-dpi" name="dpi"
+                               min="{{ dpi_min }}" max="{{ dpi_max }}" step="1" value="{{ dpi_default }}"
+                               inputmode="numeric" required aria-describedby="dpi-hint">
+                        <span class="dpi-field__unit">DPI</span>
+                    </div>
+                </div>
+
+                <input class="range" type="range" id="pdf-dpi-range"
+                       min="{{ dpi_min }}" max="{{ dpi_max }}" step="1" value="{{ dpi_default }}"
+                       aria-label="PDF conversion DPI slider">
+                <div class="range-scale" aria-hidden="true">
+                    {% for step in range(6) %}
+                    <span>{{ (dpi_min + (dpi_max - dpi_min) * step / 5) | round | int }}</span>
+                    {% endfor %}
+                </div>
+                <div class="dpi-field__footer">
+                    <p class="dpi-field__estimate" id="dpi-estimate" aria-live="polite"></p>
+                    <p class="form-hint" id="dpi-hint"
+                       data-default-text="Higher DPI: sharper images, slower processing.">
+                        Higher DPI: sharper images, slower processing.
+                    </p>
+                </div>
+            </div>
+            </section>
+
+            <div id="upload-message" class="alert" role="alert" hidden></div>
+
+            <button type="submit" class="button button--primary button--lg button--block" id="upload-button">
+                <svg class="icon" aria-hidden="true"><use href="#i-scan"></use></svg>
+                <span id="upload-button-text">Process Document</span>
+            </button>
+        </form>
+    </section>
+
+    <!-- Right: processing timeline and result -->
+    <section class="card progress-card" id="processing-panel" aria-labelledby="processing-title" aria-live="polite">
+        <div class="card__header">
+            <h2 class="card__title" id="processing-title">
+                <svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>Processing
+            </h2>
+            <span id="processing-status"></span>
+        </div>
+
+        <div class="card__body">
+            <ol class="timeline">
+                <li class="timeline__item" data-step="upload">
+                    <span class="timeline__marker" data-icon="upload"></span>
+                    <div class="timeline__content">
+                        <p class="timeline__title">Document intake</p>
+                        <p class="timeline__text" data-step-text>File type, content and size are checked.</p>
+                        <div class="progress timeline__progress" id="upload-progress" hidden>
+                            <div class="progress__bar" id="upload-progress-bar"></div>
+                        </div>
+                    </div>
+                </li>
+                <li class="timeline__item" data-step="convert">
+                    <span class="timeline__marker" data-icon="layers"></span>
+                    <div class="timeline__content">
+                        <p class="timeline__title">Page conversion</p>
+                        <p class="timeline__text" data-step-text>Every PDF page becomes an image at the selected DPI.</p>
+                    </div>
+                </li>
+                <li class="timeline__item" data-step="ocr">
+                    <span class="timeline__marker" data-icon="scan"></span>
+                    <div class="timeline__content">
+                        <p class="timeline__title">OCR</p>
+                        <p class="timeline__text" data-step-text id="ocr-progress-text">PaddleOCR reads the text on each page.</p>
+                        <div class="progress timeline__progress" id="ocr-progress" hidden>
+                            <div class="progress__bar" id="ocr-progress-bar"></div>
+                        </div>
+                    </div>
+                </li>
+                <li class="timeline__item" data-step="review">
+                    <span class="timeline__marker" data-icon="eye"></span>
+                    <div class="timeline__content">
+                        <p class="timeline__title">Review</p>
+                        <p class="timeline__text" data-step-text>Compare each page with its recognised text.</p>
+                    </div>
+                </li>
+            </ol>
+
+            <div id="processing-message" class="alert" role="alert" hidden></div>
+
+            <div class="result" id="document-summary" hidden>
+                <dl class="result__grid">
+                    <div class="result__item result__item--wide"><dt>File</dt><dd data-field="original_filename"></dd></div>
+                    <div class="result__item"><dt>Pages</dt><dd data-field="page_count"></dd></div>
+                    <div class="result__item"><dt>DPI</dt><dd data-field="dpi"></dd></div>
+                    <div class="result__item"><dt>Total time</dt><dd data-field="elapsed"></dd></div>
+                    <div class="result__item result__item--wide"><dt>Reference No.</dt><dd data-field="reference_number" class="text-mono"></dd></div>
+                    <div class="result__item result__item--wide"><dt>Document ID</dt><dd data-field="document_id" class="text-mono"></dd></div>
+                </dl>
+                <div class="page-strip" id="page-strip" aria-label="Page images"></div>
+            </div>
+
+            <a class="button button--primary button--lg button--block" id="review-link" href="#" hidden>
+                <span>Open Review Queue</span>
+                <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+            </a>
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block page_js %}
+<script src="{{ root_path }}/static/js/upload.js?v={{ static_version }}"></script>
+{% endblock %}

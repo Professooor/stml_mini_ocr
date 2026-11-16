@@ -1,0 +1,1598 @@
+/* ==========================================================================
+   upload.css - styles for the Upload page only
+   ========================================================================== */
+/* Two cards of the same width and the same height. */
+.upload-layout {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+    align-items: stretch;
+}
+
+.upload-card,
+.progress-card {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 0;
+}
+
+.upload-card__limit {
+    font-size: 13px;
+}
+
+.upload-form {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+}
+
+/* A compact drop zone; the button stays at the bottom. */
+.upload-form > .dropzone {
+    display: flex;
+    flex-direction: column;
+}
+
+.upload-form > .dropzone .dropzone__label {
+    justify-content: center;
+}
+
+.upload-form > button[type="submit"] {
+    margin-top: auto;
+}
+
+.progress-card > .card__body {
+    flex: 1;
+}
+
+/* ---------- Drop zone ---------- */
+.dropzone {
+    position: relative;
+    background: radial-gradient(400px 160px at 50% 0%, var(--primary-soft), transparent 70%),
+    var(--surface-2);
+}
+
+.upload-form.is-dragover .dropzone {
+    background-color: var(--primary-soft);
+    box-shadow: 0 0 0 6px var(--primary-ring);
+}
+
+.upload-form.is-dragover .file-preview {
+    border-color: var(--primary-solid);
+    box-shadow: 0 0 0 4px var(--primary-ring);
+}
+
+.dropzone.is-disabled {
+    opacity: 0.6;
+}
+
+/* The input covers nothing but stays in the tab order (keyboard and screen readers). */
+.dropzone__input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    overflow: hidden;
+}
+
+.dropzone__label {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    cursor: pointer;
+}
+
+.dropzone__title {
+    font-weight: 600;
+}
+
+/* ---------- Selected file ---------- */
+.file-preview {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    animation: fade-in 0.25s var(--ease);
+}
+
+.file-preview__icon {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    background: var(--primary-soft);
+    color: var(--primary);
+}
+
+.file-preview__icon.is-pdf {
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+.file-preview__icon .icon {
+    width: 22px;
+    height: 22px;
+}
+
+.file-preview__name {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.file-preview__meta {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+/* ---------- DPI ---------- */
+.dpi-field {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    transition: opacity 0.2s;
+}
+
+.dpi-field.is-disabled {
+    opacity: 0.55;
+}
+
+.dpi-field__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.dpi-field__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 13px;
+}
+
+.dpi-field__label .icon {
+    color: var(--primary);
+}
+
+.dpi-field__value {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.dpi-field__number {
+    font-variant-numeric: tabular-nums;
+}
+
+.dpi-field__unit {
+    color: var(--muted);
+    font-weight: 600;
+}
+
+.dpi-field__estimate {
+    margin-top: 8px;
+    padding: 5px 10px;
+    color: var(--text-2);
+    font-size: 12px;
+}
+
+.dpi-field .form-hint {
+    margin-top: 4px;
+    font-size: 12px;
+}
+
+.dpi-field__estimate strong {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Range slider: the filled part is driven by the --fill custom property. */
+.range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 6px;
+    margin: 4px 0;
+    border-radius: var(--radius-full);
+    background: linear-gradient(90deg, var(--primary-solid) 0, var(--primary-solid) var(--fill, 10%), var(--surface-sunken) var(--fill, 10%));
+    cursor: pointer;
+}
+
+.range:focus {
+    outline: none;
+}
+
+.range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    border: 3px solid var(--primary-solid);
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: var(--shadow-md);
+    transition: transform 0.15s var(--ease), box-shadow 0.15s;
+}
+
+.range::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border: 3px solid var(--primary-solid);
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: var(--shadow-md);
+}
+
+.range:hover::-webkit-slider-thumb {
+    transform: scale(1.1);
+}
+
+.range:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 6px var(--primary-ring);
+}
+
+.range:focus-visible::-moz-range-thumb {
+    box-shadow: 0 0 0 6px var(--primary-ring);
+}
+
+.range:disabled {
+    cursor: not-allowed;
+}
+
+.range-scale {
+    display: flex;
+    justify-content: space-between;
+    color: var(--muted);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- DPI card (refined) ---------- */
+.dpi-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 14px;
+    border-radius: var(--radius);
+}
+
+.dpi-field__header {
+    margin-bottom: 0;
+}
+
+.dpi-field__heading {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
+.dpi-field__badge {
+    display: grid;
+    place-items: center;
+    flex: none;
+    background: var(--primary-soft);
+    color: var(--primary);
+}
+
+.dpi-field__titles {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    min-width: 0;
+}
+
+.dpi-field__label {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.dpi-field__quality {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+}
+
+.dpi-field__quality::before {
+    content: "";
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.dpi-field__quality:empty::before {
+    display: none;
+}
+
+.dpi-field__quality[data-level="fast"] {
+    color: var(--info);
+}
+
+.dpi-field__quality[data-level="balanced"] {
+    color: var(--success);
+}
+
+.dpi-field__quality[data-level="sharp"] {
+    color: var(--warning);
+}
+
+.dpi-field__value {
+    flex: none;
+    padding: 4px 4px 4px 4px;
+    border: 1px solid var(--border-strong);
+    background: var(--input-bg);
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.dpi-field__value:focus-within {
+    border-color: var(--primary-solid);
+    box-shadow: 0 0 0 4px var(--primary-ring);
+}
+
+.dpi-field__number {
+    width: 52px;
+    height: 26px;
+    min-height: 26px;
+    padding: 0 4px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 650;
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+.dpi-field__number:hover,
+.dpi-field__number:focus {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    outline: none;
+}
+
+.dpi-field__number::-webkit-outer-spin-button,
+.dpi-field__number::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.dpi-field__value .dpi-field__number.is-invalid {
+    color: var(--danger);
+}
+
+.dpi-field__unit {
+    font-size: 11px;
+}
+
+.dpi-field .range {
+    margin: 0;
+}
+
+.dpi-field .range::-webkit-slider-thumb {
+    border-width: 3px;
+}
+
+.dpi-field .range::-moz-range-thumb {
+    border-width: 3px;
+}
+
+.dpi-field__footer {
+    display: flex;
+}
+
+.dpi-field__estimate {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 0;
+    border-radius: 8px;
+    background: transparent;
+}
+
+.dpi-field__estimate-label {
+    color: var(--muted);
+}
+
+.dpi-field__estimate-tag {
+    border-radius: var(--radius-full);
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-size: 10.5px;
+    font-weight: 600;
+}
+
+.dpi-field .form-hint {
+    margin: 0;
+}
+
+/* ---------- Processing timeline ---------- */
+.timeline {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.timeline__item {
+    position: relative;
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 14px;
+    padding-bottom: 22px;
+}
+
+.timeline__item:last-child {
+    padding-bottom: 4px;
+}
+
+/* Connector line between steps */
+.timeline__item:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 40px;
+    bottom: 4px;
+    left: 17px;
+    width: 2px;
+    border-radius: 2px;
+    background: var(--border);
+    transition: background-color 0.3s;
+}
+
+.timeline__item.is-done:not(:last-child)::after {
+    background: var(--success);
+}
+
+.timeline__marker {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: 2px solid var(--border-strong);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--muted);
+    transition: background-color 0.3s, border-color 0.3s, color 0.3s, box-shadow 0.3s;
+}
+
+.timeline__marker .icon {
+    width: 16px;
+    height: 16px;
+}
+
+.timeline__item.is-active .timeline__marker {
+    border-color: var(--primary-solid);
+    color: var(--primary);
+    box-shadow: 0 0 0 5px var(--primary-ring);
+}
+
+.timeline__item.is-done .timeline__marker {
+    border-color: var(--success);
+    background: var(--success);
+    color: #ffffff;
+}
+
+.timeline__item.is-failed .timeline__marker {
+    border-color: var(--danger);
+    background: var(--danger);
+    color: #ffffff;
+}
+
+.timeline__marker .spinner {
+    width: 16px;
+    height: 16px;
+}
+
+.timeline__content {
+    padding-top: 6px;
+}
+
+.timeline__title {
+    font-weight: 600;
+}
+
+.timeline__item:not(.is-active):not(.is-done):not(.is-failed) .timeline__title {
+    color: var(--text-2);
+}
+
+.timeline__text {
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.timeline__item.is-failed .timeline__text {
+    color: var(--danger);
+}
+
+.timeline__progress {
+    margin-top: 10px;
+}
+
+#processing-message {
+    margin-top: 8px;
+}
+
+/* ---------- Result ---------- */
+.result {
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    animation: fade-in 0.3s var(--ease);
+}
+
+.result__grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0;
+}
+
+.result__item {
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+}
+
+.result__item--wide {
+    grid-column: 1 / -1;
+}
+
+.result__item dt {
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.result__item dd {
+    margin: 2px 0 0;
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.result__item dd.text-mono {
+    font-weight: 500;
+}
+
+/* Page thumbnails with live OCR status */
+.page-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.page-strip:empty {
+    display: none;
+}
+
+.page-thumb {
+    position: relative;
+    margin: 0;
+    animation: fade-in 0.3s var(--ease) both;
+}
+
+.page-thumb__image {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1 / 1.414;
+    object-fit: cover;
+    object-position: top;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: #ffffff;
+    box-shadow: var(--shadow-xs);
+    transition: opacity 0.3s;
+}
+
+.page-thumb.is-pending .page-thumb__image {
+    opacity: 0.55;
+}
+
+.page-thumb__badge {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border: 2px solid var(--surface);
+    border-radius: 50%;
+    background: var(--surface-sunken);
+    color: var(--muted);
+    box-shadow: var(--shadow-sm);
+}
+
+.page-thumb__badge .icon {
+    width: 12px;
+    height: 12px;
+    stroke-width: 3;
+}
+
+.page-thumb.is-running .page-thumb__badge {
+    background: var(--surface);
+}
+
+.page-thumb.is-running .page-thumb__badge .spinner {
+    width: 12px;
+    height: 12px;
+    border-width: 2px;
+}
+
+.page-thumb.is-completed .page-thumb__badge {
+    background: var(--success);
+    color: #ffffff;
+}
+
+.page-thumb.is-failed .page-thumb__badge {
+    background: var(--danger);
+    color: #ffffff;
+}
+
+.page-thumb__label {
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 12px;
+    text-align: center;
+}
+
+.page-strip__more {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1 / 1.414;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-sm);
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#review-link {
+    margin-top: 20px;
+    animation: fade-in 0.3s var(--ease);
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1000px) {
+    .upload-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 520px) {
+    .dropzone__label {
+        padding: 12px 12px;
+    }
+
+    .dpi-field__header {
+        flex-wrap: wrap;
+    }
+
+    .result__grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* ---------- DPI card: compact enterprise layout ---------- */
+.dpi-field {
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+}
+
+.dpi-field__header {
+    align-items: center;
+}
+
+.dpi-field__value {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 2px;
+    border-radius: 8px;
+}
+
+.dpi-field__number {
+    text-align: right;
+}
+
+.dpi-field__unit {
+    padding-right: 0;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+}
+
+/* One quiet footer row: size estimate on the left, hint on the right */
+.dpi-field__footer {
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px 12px;
+    border-top: 1px solid var(--border);
+}
+
+.dpi-field__estimate {
+    padding: 0;
+    border: 0;
+    gap: 6px;
+    font-size: 11px;
+}
+
+.dpi-field__estimate-tag {
+    margin-left: 4px;
+    padding: 0 6px;
+}
+
+.dpi-field .form-hint {
+    line-height: 1.45;
+    font-size: 11px;
+}
+
+@media (max-width: 520px) {
+    .dpi-field__value {
+        margin-left: 0;
+    }
+}
+
+/* ---------- Drop zone: clean professional style ---------- */
+.dropzone {
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius);
+    box-shadow: none;
+    transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+}
+
+.dropzone:hover {
+    border-color: var(--primary-solid);
+    background: var(--primary-soft);
+    box-shadow: none;
+}
+
+.dropzone:focus-within {
+    border-color: var(--primary-solid);
+    box-shadow: 0 0 0 3px var(--primary-ring);
+}
+
+.upload-form.is-dragover .dropzone {
+    border-style: solid;
+    border-color: var(--primary-solid);
+    background: var(--primary-soft);
+    transform: none;
+}
+
+.dropzone__label {
+    gap: 2px;
+    min-height: 112px;
+    padding: 18px 16px;
+}
+
+.dropzone__title {
+    font-size: 14px;
+}
+
+/* ---------- Busy overlay (ring spinner + stage label) ---------- */
+.upload-card {
+    position: relative;
+}
+
+.busy-overlay__ring {
+    position: relative;
+    width: 128px;
+    height: 128px;
+}
+
+.busy-overlay__arc {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+}
+
+.busy-overlay__arc circle {
+    fill: none;
+    stroke-width: 7;
+}
+
+.busy-overlay__track {
+    stroke: var(--surface-sunken);
+}
+
+.busy-overlay__value {
+    stroke: var(--primary-solid);
+    stroke-linecap: round;
+    transition: stroke-dasharray 0.4s var(--ease);
+}
+
+.busy-overlay__percent {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--text);
+    font-family: var(--font-display);
+    font-size: 26px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Drop zone animation ----------
+   Idle: the arrow gently lifts and a soft pulse rings the icon.
+   Hover: the dashed border starts to "march".
+   Drag over: border marches faster, icon bounces, title switches to "Release to upload". */
+.dropzone {
+    border-color: transparent;
+    background: linear-gradient(90deg, var(--dz-dash) 50%, transparent 0) repeat-x top / 12px 1px,
+    linear-gradient(90deg, var(--dz-dash) 50%, transparent 0) repeat-x bottom / 12px 1px,
+    linear-gradient(0deg, var(--dz-dash) 50%, transparent 0) repeat-y left / 1px 12px,
+    linear-gradient(0deg, var(--dz-dash) 50%, transparent 0) repeat-y right / 1px 12px,
+    var(--surface-2);
+    background-origin: border-box;
+}
+
+.dropzone:hover,
+.dropzone:focus-within {
+    background-color: var(--primary-soft);
+    animation: dz-march 0.8s linear infinite;
+}
+
+.upload-form.is-dragover .dropzone {
+    background-color: var(--primary-soft);
+    animation: dz-march 0.35s linear infinite;
+}
+
+.dropzone.is-disabled {
+    pointer-events: none;
+    animation: none;
+}
+
+@keyframes dz-march {
+    to {
+    background-position: 12px 0, -12px 100%, 0 -12px, 100% 12px, 0 0;
+    }
+}
+
+@keyframes dz-pulse {
+    0%   { opacity: 0.7; transform: scale(1); }
+    70%  { opacity: 0;   transform: scale(1.6); }
+    100% { opacity: 0;   transform: scale(1.6); }
+}
+
+@keyframes dz-lift {
+    0%, 100% { transform: translateY(1px); }
+    50%      { transform: translateY(-2px); }
+}
+
+@keyframes dz-bounce {
+    from { transform: translateY(0); }
+    to   { transform: translateY(-6px); }
+}
+
+/* Title swap while a file is held over the zone */
+.dropzone__title--drop {
+    display: none;
+    color: var(--primary);
+}
+
+.upload-form.is-dragover .dropzone__title:not(.dropzone__title--drop) {
+    display: none;
+}
+
+.upload-form.is-dragover .dropzone__title--drop {
+    display: block;
+    animation: dz-fade 0.2s ease-out;
+}
+
+/* Selected file slides in after a drop or browse */
+.file-preview:not([hidden]) {
+    animation: dz-fade 0.3s var(--ease);
+}
+
+@keyframes dz-fade {
+    from { opacity: 0; transform: translateY(4px); }
+    to   { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dropzone,
+    .dropzone__title--drop,
+    .file-preview {
+        animation: none !important;
+    }
+}
+
+/* ---------- File received animation (ring 0 -> 100%) ---------- */
+.file-loader {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 14px 16px;
+}
+
+.file-loader[hidden] {
+    display: none;
+}
+
+.file-loader .busy-overlay__value {
+    transition: none;
+}
+
+.file-loader__name {
+    max-width: 100%;
+}
+
+/* ---------- Drop zone: small, modern layout (animations kept) ---------- */
+.upload-form > .dropzone .dropzone__label,
+.dropzone__label {
+    grid-template-columns: auto auto;
+    grid-template-areas: "icon title"
+    "icon text";
+    justify-content: center;
+    align-items: center;
+}
+
+.dropzone__title {
+    grid-area: title;
+    align-self: end;
+    font-weight: 600;
+}
+
+.upload-form.is-dragover .dropzone__title--drop {
+    grid-area: title;
+    grid-row: 1 / span 2;
+    align-self: center;
+}
+
+/* Extra-compact drop zone */
+.upload-form > .dropzone .dropzone__label,
+.dropzone__label {
+    column-gap: 10px;
+    min-height: 56px;
+    padding: 9px 14px;
+}
+
+.file-loader {
+    min-height: 56px;
+}
+
+/* ---------- Extra-compact DPI card ---------- */
+.dpi-field {
+    gap: 4px;
+    padding: 8px 12px;
+}
+
+.dpi-field__quality {
+    font-size: 10.5px;
+}
+
+.dpi-field__value {
+    padding: 1px 7px 1px 3px;
+}
+
+.dpi-field .range::-webkit-slider-thumb {
+    width: 12px;
+    height: 12px;
+}
+
+.dpi-field .range::-moz-range-thumb {
+    width: 9px;
+    height: 9px;
+}
+
+.dpi-field__footer {
+    padding-top: 4px;
+}
+
+.dpi-field__estimate-tag {
+    font-size: 9.5px;
+}
+
+/* =====================================================================
+   Select document: sized to match the Processing panel
+   (larger drop zone and DPI card; overrides the earlier compact blocks)
+   ===================================================================== */
+/* ---------- Drop zone ---------- */
+.upload-form > .dropzone .dropzone__label,
+.dropzone__label {
+    row-gap: 3px;
+}
+
+.file-loader {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    gap: 18px;
+    padding: 18px 24px;
+}
+
+.file-loader__percent {
+    font-size: 14px;
+}
+
+.file-loader__name {
+    text-overflow: ellipsis;
+    margin: 0;
+    overflow: hidden;
+    color: var(--muted);
+    white-space: nowrap;
+    font-size: 14px;
+}
+
+/* ---------- Selected file ---------- */
+.file-preview {
+    gap: 16px;
+    padding: 18px 18px 18px 20px;
+}
+
+/* ---------- DPI card ---------- */
+.dpi-field {
+    border-radius: 14px;
+}
+
+.dpi-field__heading {
+    gap: 14px;
+}
+
+.dpi-field__quality {
+    line-height: 1.25;
+    gap: 6px;
+}
+
+.dpi-field__quality::before {
+    width: 7px;
+    height: 7px;
+}
+
+.dpi-field__value {
+    border-radius: 10px;
+}
+
+.dpi-field .range::-webkit-slider-thumb {
+    border-width: 3px;
+}
+
+.dpi-field .range::-moz-range-thumb {
+    border-width: 3px;
+}
+
+.dpi-field__footer {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+}
+
+.dpi-field__estimate-tag {
+    padding: 1px 9px;
+}
+
+/* ---------- Select document: one more step up (drop zone and DPI card) ---------- */
+.upload-form > .dropzone .dropzone__label,
+.dropzone__label {
+    display: grid;
+    text-align: left;
+    column-gap: 22px;
+    min-height: 164px;
+    padding: 34px 28px;
+}
+
+.dropzone__title {
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    font-size: 18px;
+}
+
+.file-loader {
+    background: var(--surface-2);
+    animation: dz-fade 0.2s ease-out;
+    flex-direction: row;
+    min-height: 164px;
+}
+
+.file-loader__ring {
+    width: 76px;
+    height: 76px;
+}
+
+.dpi-field {
+    gap: 14px;
+    padding: 24px 26px;
+}
+
+.dpi-field__badge {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+}
+
+.dpi-field__badge .icon {
+    width: 22px;
+    height: 22px;
+}
+
+.dpi-field__label {
+    line-height: 1.3;
+    font-size: 17px;
+}
+
+.dpi-field__quality {
+    font-size: 14px;
+}
+
+.dpi-field__value {
+    padding: 5px 14px 5px 8px;
+}
+
+.dpi-field__number {
+    width: 64px;
+    height: 34px;
+    min-height: 34px;
+    font-size: 22px;
+}
+
+.dpi-field__unit {
+    font-size: 12px;
+}
+
+.dpi-field .range {
+    margin-top: 4px;
+    height: 8px;
+}
+
+.dpi-field .range::-webkit-slider-thumb {
+    width: 24px;
+    height: 24px;
+}
+
+.dpi-field .range::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+}
+
+.dpi-field .range-scale {
+    margin-top: 0;
+    font-size: 13px;
+}
+
+.dpi-field__footer {
+    padding-top: 14px;
+}
+
+.dpi-field__estimate,
+.dpi-field .form-hint {
+    font-size: 14px;
+}
+
+.dpi-field__estimate-tag {
+    font-size: 12.5px;
+}
+
+@media (max-width: 520px) {
+    .upload-form > .dropzone .dropzone__label,
+        .dropzone__label {
+        padding: 24px 18px;
+    }
+
+    .dpi-field {
+        padding: 16px;
+    }
+}
+
+.form-section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.form-section__label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0;
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+/* A hairline after the label, so the sections read as one flowing form */
+.form-section__label::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, var(--border), transparent);
+}
+
+/* ---------- Drop zone ---------- */
+.dropzone {
+    border-radius: 16px;
+}
+
+.upload-form > .dropzone .dropzone__label,
+.dropzone__label,
+.form-section .dropzone__label {
+    min-height: 150px;
+    padding: 30px 26px;
+}
+
+.form-section .dropzone__title {
+    font-size: 18px;
+}
+
+.form-section .file-loader {
+    border-radius: 16px;
+}
+
+.form-section .dpi-field__header {
+    align-items: center;
+}
+
+.form-section .dpi-field__badge {
+    display: none;
+}
+
+.form-section .dpi-field .range-scale,
+.form-section .dpi-field__estimate,
+.form-section .dpi-field .form-hint {
+    font-size: 12.5px;
+}
+
+@media (max-width: 520px) {
+    .form-section .dropzone__label {
+        padding: 22px 16px;
+    }
+}
+
+/* FINDING-001: the drop zone edge was transparent (later background rules replaced the dashed
+   gradient border). Use a real dashed border that is visible in light and dark mode. */
+.dropzone,
+.dropzone:hover,
+.dropzone:focus-within,
+.upload-form.is-dragover .dropzone {
+    animation: none;
+}
+
+.dropzone {
+    --dz-dash: var(--border-strong);
+    background: radial-gradient(420px 150px at 50% -20%, var(--primary-soft), transparent 75%),
+    var(--surface-2);
+    border: 1.5px dashed color-mix(in srgb, var(--muted) 55%, var(--surface-2));
+}
+
+.dropzone:hover,
+.dropzone:focus-within {
+    --dz-dash: var(--primary-solid);
+    border-color: var(--primary-solid);
+}
+
+.upload-form.is-dragover .dropzone {
+    --dz-dash: var(--primary-solid);
+    box-shadow: 0 0 0 4px var(--primary-ring);
+    transform: scale(1.015);
+    border-style: solid;
+    border-color: var(--primary-solid);
+}
+
+/* FINDING-002: on a phone the icon beside the text left only ~130px, so "Drag and drop a file here"
+   wrapped to three lines. Stack the icon above the text and centre it. */
+@media (max-width: 520px) {
+    .upload-form > .dropzone .dropzone__label,
+        .dropzone__label,
+        .form-section .dropzone__label {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+        "icon"
+        "title"
+        "text";
+        justify-items: center;
+        row-gap: 4px;
+        text-align: center;
+    }
+}
+
+/* =====================================================================
+   Drop zone: folder illustration, "OR" divider and a Browse files button
+   ===================================================================== */
+.upload-form .form-section .dropzone .dropzone__label {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    min-height: 270px;
+    padding: 28px 24px 30px;
+    text-align: center;
+}
+
+.dz-folder-back {
+    fill: #3441b5;
+}
+
+.dz-folder-front {
+    fill: #4457ff;
+}
+
+.dz-paper--1 {
+    fill: #d3d8e2;
+}
+
+.dz-paper--2 {
+    fill: #eceff5;
+}
+
+.dz-paper--3 {
+    fill: #ffffff;
+}
+
+.dz-papers {
+    transition: transform 0.3s var(--ease);
+}
+
+.dz-folder-front {
+    transition: transform 0.3s var(--ease);
+    transform-origin: 22px 112px;
+}
+
+/* Hover: papers rise a little. Drag over: the folder opens and the papers lift out. */
+.dropzone:hover .dz-papers {
+    transform: translateY(-5px);
+}
+
+.upload-form.is-dragover .dz-papers {
+    transform: translateY(-13px);
+}
+
+.upload-form.is-dragover .dz-folder-front {
+    transform: rotate(-4deg);
+}
+
+.upload-form .form-section .dropzone .dropzone__title {
+    color: var(--text-2);
+    font-weight: 600;
+}
+
+.upload-form .form-section .dropzone .dropzone__title--drop {
+    color: var(--primary);
+}
+
+.dropzone__or {
+    display: flex;
+    align-items: center;
+    max-width: 100%;
+}
+
+.dropzone__or::before,
+.dropzone__or::after {
+    content: "";
+    flex: 1;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--border-strong);
+}
+
+.dropzone__button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--primary-solid);
+    font-weight: 700;
+    transition: background-color 0.15s, transform 0.15s var(--ease), box-shadow 0.15s;
+}
+
+.dropzone:hover .dropzone__button,
+.dropzone:focus-within .dropzone__button {
+    background: var(--primary-hover);
+    transform: translateY(-1px);
+}
+
+/* While a file is held over the zone, only the illustration and "Release to upload" stay. */
+.upload-form.is-dragover .dropzone__or,
+.upload-form.is-dragover .dropzone__button {
+    display: none;
+}
+
+.upload-form .form-section .dropzone,
+.form-section .file-loader {
+    border-radius: 18px;
+}
+
+@media (max-width: 520px) {
+    .upload-form .form-section .dropzone .dropzone__label {
+        min-height: 240px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dz-papers,
+        .dz-folder-front,
+        .dropzone__button {
+        transition: none;
+    }
+}
+
+@media (max-width: 520px) {
+    .upload-form .form-section .dropzone .dropzone__label,
+        .form-section .file-loader {
+        min-height: 280px;
+        padding: 18px 16px 20px;
+    }
+}
+
+@media (min-width: 521px) {
+    .upload-form .form-section .dropzone .dropzone__label,
+        .form-section .file-loader {
+        min-height: 274px;
+    }
+}
+
+/* Smaller drop zone overall (box and content). */
+.upload-form .form-section .dropzone .dropzone__label,
+.form-section .file-loader {
+    min-height: 0;
+    padding: 14px 20px 16px;
+}
+
+.form-section .file-loader {
+    min-height: 200px;
+}
+
+.dropzone__art {
+    overflow: visible;
+    width: 84px;
+    height: 73px;
+    margin-bottom: 6px;
+}
+
+.upload-form .form-section .dropzone .dropzone__title {
+    line-height: 1.4;
+    letter-spacing: -0.005em;
+    align-self: center;
+    text-align: center;
+    max-width: 420px;
+    font-size: 15px;
+}
+
+.dropzone__or {
+    gap: 14px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+    width: 190px;
+    margin: 8px 0;
+    font-size: 12.5px;
+}
+
+.dropzone__button {
+    color: var(--on-primary);
+    box-shadow: 0 8px 20px -10px var(--primary-solid);
+    min-width: 190px;
+    padding: 9px 26px;
+    border-radius: 10px;
+    font-size: 14px;
+}
+
+.upload-form .form-section .dropzone {
+    border-radius: 14px;
+}
+
+@media (max-width: 520px) {
+    .upload-form .form-section .dropzone .dropzone__label {
+        padding: 14px 14px 16px;
+    }
+
+    .dropzone__button {
+        min-width: 0;
+        width: 100%;
+        max-width: 210px;
+    }
+}
+
+/* Drag over: hide "OR" and the button but keep their space, so the box does not shrink. */
+.upload-form.is-dragover .dropzone__or {
+    display: flex;
+    visibility: hidden;
+}
+
+.upload-form.is-dragover .dropzone__button {
+    display: inline-flex;
+    visibility: hidden;
+}
+
+/* Smaller quality card and Process Document button. */
+.form-section .dpi-field {
+    gap: 8px;
+    padding: 12px 14px 10px;
+    border-radius: 12px;
+}
+
+.form-section .dpi-field__label {
+    font-size: 13.5px;
+}
+
+.form-section .dpi-field__quality {
+    font-size: 11.5px;
+}
+
+.form-section .dpi-field__value {
+    padding: 2px 9px 2px 4px;
+    border-radius: 8px;
+}
+
+.form-section .dpi-field__number {
+    width: 46px;
+    height: 24px;
+    min-height: 24px;
+    font-size: 16px;
+}
+
+.form-section .dpi-field__unit {
+    font-size: 10px;
+}
+
+.form-section .dpi-field .range {
+    height: 4px;
+    margin-top: 2px;
+}
+
+.form-section .dpi-field .range::-webkit-slider-thumb {
+    width: 16px;
+    height: 16px;
+    border-width: 2px;
+}
+
+.form-section .dpi-field .range::-moz-range-thumb {
+    width: 11px;
+    height: 11px;
+    border-width: 2px;
+}
+
+.form-section .dpi-field .range-scale {
+    margin-top: -2px;
+    font-size: 11px;
+}
+
+.form-section .dpi-field__footer {
+    padding-top: 7px;
+}
+
+.form-section .dpi-field__estimate,
+.form-section .dpi-field .form-hint {
+    font-size: 11.5px;
+}
+
+.form-section .dpi-field__estimate-tag {
+    padding: 0 7px;
+    font-size: 10.5px;
+}
+
+.upload-form {
+    gap: 18px;
+}
+
+/* Smaller Process Document button: natural width, right aligned (full width on phones). */
+#upload-button {
+    align-self: flex-end;
+    width: auto;
+    min-height: 36px;
+    padding: 6px 20px;
+    border-radius: 10px;
+    font-size: 13.5px;
+}
+
+#upload-button .icon {
+    width: 15px;
+    height: 15px;
+}
+
+@media (max-width: 520px) {
+    #upload-button {
+        align-self: stretch;
+        width: 100%;
+    }
+}

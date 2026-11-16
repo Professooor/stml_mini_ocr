@@ -1,0 +1,4 @@
+# For development and tests only (not needed on the server).
+-r requirements.txt
+pytest==9.2.0
+httpx==0.28.1            # used by FastAPI's TestClient

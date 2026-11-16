@@ -1,0 +1,31 @@
+# systemd service for Document Automation (mini) on Oracle Linux 7.9.
+#
+#   sudo cp deploy/oracle-linux-7.9/mini-docauto.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now mini-docauto
+#   sudo systemctl status mini-docauto
+#   journalctl -u mini-docauto -f          (live messages; the app also writes logs/app.log)
+#
+# One process only: OCR runs in one background thread and invoice_data.json is protected
+# by locks inside this process, so never start a second copy on the same storage folder.
+[Unit]
+Description=Document Automation, mini (FastAPI + PaddleOCR)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=docauto
+Group=docauto
+WorkingDirectory=/opt/mini_docauto
+Environment=PYTHONUNBUFFERED=1
+Environment=HOME=/opt/mini_docauto
+ExecStart=/opt/mini_docauto/.venv/bin/python main.py
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

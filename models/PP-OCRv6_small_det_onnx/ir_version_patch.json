@@ -1,0 +1,10 @@
+{
+  "original_ir_version": 10,
+  "patched_ir_version": 9,
+  "opsets": [
+    [
+      "ai.onnx",
+      14
+    ]
+  ]
+}
