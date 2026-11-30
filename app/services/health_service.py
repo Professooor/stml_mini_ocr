@@ -6,7 +6,6 @@ from app.services import oracle_db_service
 
 
 def get_health():
-    """Return basic facts about the running server."""
     return {
         "status": "ok",
         "app": config.APP_NAME,

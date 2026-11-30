@@ -1,6 +1,4 @@
 class ServiceError(Exception):
-    """The single error type that services raise."""
-
     def __init__(self, message, status_code=400, code="BAD_REQUEST", details=None):
         super().__init__(message)
         self.message = message

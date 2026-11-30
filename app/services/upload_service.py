@@ -6,7 +6,6 @@ from app.services import storage_service, document_metadata_service
 
 
 def save_upload(filename, content):
-    """Check the uploaded file and save it in a new document folder."""
     extension = Path(filename or "").suffix.lower()
     if extension not in config.ALLOWED_EXTENSIONS:
         raise ServiceError("Only PDF, PNG and JPG files are allowed.",
@@ -23,9 +22,7 @@ def save_upload(filename, content):
     original_dir = storage_service.get_document_dir(document_id) / "original"
     original_dir.mkdir(parents=True, exist_ok=True)
 
-    # Our own safe name, never the user's filename.
     saved_path = original_dir / f"original{extension}"
     saved_path.write_bytes(content)
 
     return document_metadata_service.create_metadata(document_id, filename, extension, len(content))
-

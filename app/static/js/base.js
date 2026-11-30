@@ -1,8 +1,4 @@
-/* ==========================================================================
-   base.js - shared helpers for every page (exposed as window.App)
-   API calls, messages, toasts, icons, formatting and navigation state.
-   Page-specific code belongs in the page's own JavaScript file.
-   ========================================================================== */
+/* ---------------- base.js - shared helpers for every page ---------------- */
 (function () {
     "use strict";
 
@@ -12,12 +8,10 @@
 
     /* ---------------- URLs and API ---------------- */
 
-    /** Build an application URL that also works behind a reverse-proxy sub-path. */
     function url(path) {
         return rootPath + path;
     }
 
-    /** Turn a standard API error payload into an Error with .message, .code and .status. */
     function apiError(payload, status) {
         var details = payload && payload.error ? payload.error : {};
         var error = new Error(details.message || "The request failed (HTTP " + status + ").");
@@ -27,10 +21,6 @@
         return error;
     }
 
-    /**
-     * Call a JSON API endpoint.
-     * Resolves with payload.data on success, rejects with an Error otherwise.
-     */
     async function apiRequest(path, options) {
         var response;
         try {
@@ -57,7 +47,6 @@
 
     /* ---------------- DOM helpers ---------------- */
 
-    /** Create an element with an optional class name and text (text is never parsed as HTML). */
     function el(tagName, className, text) {
         var element = document.createElement(tagName);
         if (className) {
@@ -69,7 +58,6 @@
         return element;
     }
 
-    /** Create an icon from the shared SVG sprite in base.html. */
     function icon(name, className) {
         var svg = document.createElementNS(SVG_NS, "svg");
         svg.setAttribute("class", "icon" + (className ? " " + className : ""));
@@ -82,12 +70,10 @@
 
     var ALERT_ICONS = { info: "info", success: "check", warning: "warning", error: "alert" };
 
-    /** Show an inline alert. type: "info" | "success" | "warning" | "error". */
     function showMessage(element, type, text) {
         if (!element) {
             return;
         }
-        // Only the alert classes change; the element keeps its own layout classes.
         element.classList.remove("alert--info", "alert--success", "alert--warning", "alert--error");
         element.classList.add("alert", "alert--" + type);
         element.textContent = "";
@@ -96,7 +82,6 @@
         element.hidden = false;
     }
 
-    /** Remove a message box from the page. */
     function clearMessage(element) {
         if (!element) {
             return;
@@ -105,10 +90,6 @@
         element.hidden = true;
     }
 
-    /**
-     * Show a toast notification in the corner of the screen.
-     * options: { type, title, message, timeout }  (timeout 0 keeps it open)
-     */
     function toast(options) {
         if (!toastRegion) {
             return;
@@ -148,7 +129,6 @@
         }
     }
 
-    /** Fill [data-field="name"] elements inside a container from an object. */
     function fillFields(container, values) {
         if (!container) {
             return;
@@ -170,7 +150,6 @@
 
     /* ---------------- Formatting ---------------- */
 
-    /** Show a file size in a readable unit (KB, MB, ...). */
     function formatBytes(bytes) {
         if (typeof bytes !== "number" || isNaN(bytes)) {
             return "-";
@@ -185,7 +164,6 @@
         return value.toFixed(index === 0 ? 0 : 1) + " " + units[index];
     }
 
-    /** Show an ISO date and time as readable text. */
     function formatDateTime(isoText) {
         if (!isoText) {
             return "-";
@@ -196,7 +174,6 @@
             : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
     }
 
-    /** "just now", "5 min ago", "3 h ago", "2 days ago", or a date for older values. */
     function formatRelativeTime(isoText) {
         var date = new Date(isoText);
         if (!isoText || isNaN(date.getTime())) {
@@ -221,7 +198,6 @@
         return date.toLocaleDateString(undefined, { dateStyle: "medium" });
     }
 
-    /** Show a duration in seconds as readable text. */
     function formatSeconds(seconds) {
         if (typeof seconds !== "number" || isNaN(seconds)) {
             return "-";
@@ -233,7 +209,6 @@
         return minutes + " min " + Math.round(seconds % 60) + " s";
     }
 
-    /** Show a fraction (0 to 1) as a percentage. */
     function formatPercent(fraction) {
         return typeof fraction === "number" ? (fraction * 100).toFixed(1) + "%" : "-";
     }
@@ -250,27 +225,23 @@
         no_text: "No text found",
         needs_review: "Needs review",
         draft: "Draft",
-        saved: "Saved",
-        posted: "Posted"
+        saved: "Saved"
     };
 
-    /** Turn a status code from the API (for example "no_text") into text for the user. */
     function statusLabel(status) {
         return STATUS_LABELS[status] || status || "-";
     }
 
-    /** Create a status pill element: coloured dot + label. */
-    function createStatusBadge(status) {
+    function createStatusBadge(status, label) {
         var safeStatus = String(status || "unknown").replace(/[^a-z_]/g, "");
         var badge = el("span", "status status--" + safeStatus);
         badge.appendChild(el("span", "status__dot"));
-        badge.appendChild(document.createTextNode(statusLabel(status)));
+        badge.appendChild(document.createTextNode(label || statusLabel(status)));
         return badge;
     }
 
     /* ---------------- Clipboard ---------------- */
 
-    /** Copy text to the clipboard. Resolves true on success. */
     async function copyText(text) {
         try {
             if (navigator.clipboard && window.isSecureContext) {
@@ -278,7 +249,6 @@
                 return true;
             }
         } catch (error) {
-            // Fall back to the selection method below.
         }
         var area = el("textarea");
         area.value = text;
@@ -297,7 +267,6 @@
         return copied;
     }
 
-    /** True when keyboard shortcuts must be ignored (user is typing in a field). */
     function isTypingTarget(target) {
         if (!target) {
             return false;
@@ -308,7 +277,6 @@
 
     /* ---------------- Navigation ---------------- */
 
-    /** Highlight the menu link of the page that is open. */
     function markActiveNavigation() {
         var page = document.body.getAttribute("data-page");
         document.querySelectorAll(".app-nav__link").forEach(function (link) {
@@ -322,7 +290,7 @@
 
     markActiveNavigation();
 
-    /* ---------------- Colour theme (system / light / dark) ---------------- */
+    /* ---------------- Colour theme ---------------- */
 
     var THEMES = ["system", "light", "dark"];
     var THEME_TEXT = {
@@ -331,7 +299,6 @@
         dark: { icon: "moon", label: "Colour theme: dark" }
     };
 
-    /** Read the theme (light or dark) the user chose earlier. */
     function savedTheme() {
         try {
             var value = window.localStorage.getItem("theme");
@@ -343,9 +310,7 @@
 
     var systemDark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
 
-    /** Switch between light and dark theme and remember the choice. */
     function applyTheme(theme) {
-        // The CSS dark colours follow data-theme; "system" resolves to the operating system's choice.
         var resolved = theme === "system" ? (systemDark && systemDark.matches ? "dark" : "light") : theme;
         document.documentElement.setAttribute("data-theme", resolved);
         var button = document.querySelector("[data-theme-switch]");
@@ -357,12 +322,10 @@
         }
     }
 
-    /** Remember and apply a theme choice. */
     function chooseTheme(theme) {
         try {
             window.localStorage.setItem("theme", theme);
         } catch (error) {
-            // Private window: the choice lasts until the page is reloaded.
         }
         applyTheme(theme);
     }

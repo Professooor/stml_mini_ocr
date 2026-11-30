@@ -1,25 +1,8 @@
-/* ==========================================================================
-   review.js - Review page
-   - Without a document ID: the list of documents.
-   - With a document ID: the review workspace
-       left : page thumbnails and the page picture (zoom, OCR text boxes)
-       right: the invoice form, the line items and the OCR text
-   One page = one invoice. Select a field, then click text on the page to fill it in.
-
-   Order of this file:
-     1. Settings and page elements      6. Line items
-     2. Small helpers                   7. Click the page to fill a field
-     3. Talking to the server           8. Save, re-read, post
-     4. Document list                   9. Pages, viewer and OCR text
-     5. Workspace and invoice form     10. OCR progress, divider, events
-   Uses the shared helpers of base.js (window.App).
-   ========================================================================== */
+/* ---------------- review.js - Review page ---------------- */
 (function () {
     "use strict";
 
-    /* =====================================================================
-       1. Settings and page elements
-       ===================================================================== */
+    /* ---------------- 1. Settings and page elements ---------------- */
 
     var POLL_INTERVAL_MS = 1500;
     var LOW_CONFIDENCE = 0.8;
@@ -36,7 +19,6 @@
         CAD: "$", AUD: "$", JPY: "¥", CNY: "¥", CHF: "CHF"
     };
 
-    // The invoice form, in the order of the form. kind: text | code | date | amount | quantity | percent | select
     var FIELDS = {
         vendor_name: { kind: "text", label: "Supplier Name", required: true },
         supplier_ntn: { kind: "code", label: "Supplier NTN" },
@@ -47,20 +29,17 @@
         fbr_invoice_number: { kind: "code", label: "FBR Invoice Number" },
         po_number: { kind: "code", label: "PO Number" },
         gate_pass_number: { kind: "code", label: "Gate Pass Number" },
-        currency: { kind: "select", label: "Currency" },
+        currency: { kind: "code", label: "Currency" },
         subtotal: { kind: "amount", label: "Value excl. Tax" },
-        discount: { kind: "amount", label: "Discount" },
-        sales_tax_rate: { kind: "percent", label: "Sales Tax %" },
         tax: { kind: "amount", label: "Sales Tax" },
-        further_tax: { kind: "amount", label: "Further Tax" },
         total_due: { kind: "amount", label: "Total incl. Tax", required: true },
-        total_quantity: { kind: "quantity", label: "Total Quantity" },
-        amount_in_words: { kind: "text", label: "Amount in Words" }
+        sales_tax_rate: { kind: "percent", label: "Sales Tax %" },
+        discount: { kind: "amount", label: "Discount" },
+        further_tax: { kind: "amount", label: "Further Tax" },
+        total_quantity: { kind: "quantity", label: "Total Quantity" }
     };
     var FIELD_KEYS = Object.keys(FIELDS);
 
-    // The columns of the line items table. number: typed as a number; money: shown as 1,234.50;
-    // toggle: can be hidden with "Edit Columns".
     var COLUMNS = {
         description: { label: "Description", kind: "text" },
         hs_code: { label: "HS Code", kind: "code", toggle: true },
@@ -80,7 +59,6 @@
 
     var documentId = byId("review-root").getAttribute("data-document-id");
 
-    // Document list
     var listSection = byId("document-list-section");
     var listMessage = byId("document-list-message");
     var searchInput = byId("document-search");
@@ -92,7 +70,6 @@
     var documentEmptyText = byId("document-empty-text");
     var documentEmptyAction = byId("document-empty-action");
 
-    // Workspace, left side
     var reviewSection = byId("document-review-section");
     var workspace = byId("workspace");
     var splitter = byId("splitter");
@@ -119,7 +96,6 @@
     var postAllButton = byId("post-all");
     var postAllLabel = byId("post-all-label");
 
-    // Workspace, right side
     var invoiceStatus = byId("invoice-status");
     var tabDetails = byId("tab-details");
     var tabOcr = byId("tab-ocr");
@@ -150,7 +126,6 @@
     var saveChangesButton = byId("save-changes");
     var postButton = byId("post-invoice");
 
-    // OCR text tab
     var ocrStatusBadge = byId("ocr-status-badge");
     var copyButton = byId("copy-text");
     var ocrDetails = byId("ocr-details");
@@ -158,53 +133,47 @@
     var ocrMessage = byId("ocr-message");
     var ocrLines = byId("ocr-lines");
 
-    var fields = {};   // key -> { wrap, input, note, clear, def }
+    var fields = {};
     var state = {
-        documents: [],        // the document list
-        document: null,       // the open document: { original_filename, ..., ocr: { status, total, done } }
-        pages: [],            // [{ page_number, image_url, ocr_status }]
-        data: null,           // the invoice of the open page (see invoiceView)
-        lines: [],            // the line items being edited
-        dirty: false,         // unsaved changes
+        documents: [],
+        document: null,
+        pages: [],
+        data: null,
+        lines: [],
+        dirty: false,
         currentPage: null,
-        pageRequestId: 0,     // newer requests win over older ones
+        pageRequestId: 0,
         invoiceRequestId: 0,
-        switching: false,     // saving a draft before another invoice opens
+        switching: false,
         saving: false,
         posting: false,
         postingAll: false,
         polling: false,
-        result: null,         // OCR text of the open page
+        result: null,
         zoomMode: "fit",
         scale: 1,
         naturalWidth: 0,
         naturalHeight: 0,
-        activeInput: null,    // the selected field or line item cell
-        activeSource: null,   // { page, line } the selected field was read from
-        sources: {},          // field key -> { page, line }
+        activeInput: null,
+        activeSource: null,
+        sources: {},
         columns: { hs_code: true, uom: true, quantity: true, rate: true, tax_rate: true, sales_tax: true, amount_incl_tax: true }
     };
 
-    /* =====================================================================
-       2. Small helpers
-       ===================================================================== */
+    /* ---------------- 2. Small helpers ---------------- */
 
-    /** Keep a number between a minimum and a maximum. */
     function clamp(value, minimum, maximum) {
         return Math.min(maximum, Math.max(minimum, value));
     }
 
-    /** Read a value from the browser storage (it may be switched off). */
     function storageGet(key) {
         try { return window.localStorage.getItem(key); } catch (error) { return null; }
     }
 
-    /** Save a value in the browser storage. */
     function storageSet(key, value) {
-        try { window.localStorage.setItem(key, value); } catch (error) { /* Storage is optional. */ }
+        try { window.localStorage.setItem(key, value); } catch (error) { }
     }
 
-    /** Scroll an element into view inside a scrollable box (not the whole window). */
     function scrollIntoContainer(container, element) {
         var outer = container.getBoundingClientRect();
         var inner = element.getBoundingClientRect();
@@ -215,17 +184,12 @@
         }
     }
 
-    /** An empty line item with every column. */
     function emptyLine() {
         var line = { selected: false };
         COLUMN_KEYS.forEach(function (key) { line[key] = ""; });
         return line;
     }
 
-    /**
-     * Read a typed number: "$1,758.5" -> "1758.50". Returns "" for an empty text
-     * and null when it is not a number. twoPlaces adds the decimals of money.
-     */
     function parseNumber(text, twoPlaces) {
         var s = String(text).replace(/\s/g, "").replace(/[^\d.,\-−]/g, "");
         if (!s) {
@@ -240,12 +204,10 @@
         var dots = (s.match(/\./g) || []).length;
         var cleaned = s;
         if (commas && dots) {
-            // "1.234,50" or "1,234.50": the last sign is the decimal point.
             var decimal = s.lastIndexOf(",") > s.lastIndexOf(".") ? "," : ".";
             var thousands = decimal === "," ? "." : ",";
             cleaned = s.split(thousands).join("").replace(decimal, ".");
         } else if (commas) {
-            // "12,5" is 12.5 but "1,234" is 1234.
             var parts = s.split(",");
             cleaned = parts.length === 2 && parts[1].length !== 3 ? parts[0] + "." + parts[1] : parts.join("");
         } else if (dots > 1) {
@@ -265,7 +227,6 @@
         return (negative ? "-" : "") + whole + (fraction ? "." + fraction : "");
     }
 
-    /** "1758.00" -> "1,758.00" */
     function formatMoney(number) {
         if (number === "" || number === null || number === undefined) {
             return "";
@@ -276,17 +237,12 @@
         return (negative ? "-" : "") + whole + (pieces[1] ? "." + pieces[1] : "");
     }
 
-    /** "Inv No. 3321" -> "3321": the part after a label, when there is one. */
     function afterLabel(text) {
         var match = /[:#]\s*(.+)$/.exec(text) ||
             /(?:no|num|number)\.?\s+([A-Za-z0-9\-\/]*\d[A-Za-z0-9\-\/]*)\s*$/i.exec(text);
         return match ? match[1].trim() : text.trim();
     }
 
-    /**
-     * Turn text clicked on the page into a value for a field of this kind.
-     * Returns { value, ambiguous } or throws an Error when nothing fits.
-     */
     function parseClickedValue(kind, text) {
         var raw = String(text || "").trim();
         if (kind === "date") {
@@ -295,7 +251,7 @@
                 return { value: iso[1] + "-" + iso[2].padStart(2, "0") + "-" + iso[3].padStart(2, "0") };
             }
             var dmy = /(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/.exec(raw);
-            if (dmy && Number(dmy[2]) <= 12 && Number(dmy[1]) <= 31) {   // day before month (Pakistan style)
+            if (dmy && Number(dmy[2]) <= 12 && Number(dmy[1]) <= 31) {
                 return {
                     value: dmy[3] + "-" + dmy[2].padStart(2, "0") + "-" + dmy[1].padStart(2, "0"),
                     ambiguous: Number(dmy[1]) <= 12 && dmy[1] !== dmy[2]
@@ -317,20 +273,16 @@
         return { value: raw };
     }
 
-    /* =====================================================================
-       3. Talking to the server
-       Every request of this page is in this section.
-       ===================================================================== */
+    /* ---------------- 3. Talking to the server ---------------- */
 
     var JSON_HEADERS = { Accept: "application/json", "Content-Type": "application/json" };
-    var ocrTextCache = {};      // page number -> { seconds, lines } of the open document
-    var postingEnabled = null;  // true when the server has a database set up
+    var ocrTextCache = {};
+    var postingEnabled = null;
 
     function documentUrl(path) {
         return "/api/documents/" + encodeURIComponent(documentId) + (path || "");
     }
 
-    /** The OCR state of the document: { status, total, done }. status: not_started | queued | running | completed | failed */
     async function fetchOcrState() {
         var progress = await App.apiRequest(documentUrl("/ocr"));
         var names = { done: "completed", failed: "failed", queued: "queued", running: "running" };
@@ -342,7 +294,6 @@
         };
     }
 
-    /** The OCR state of one page: completed, failed or pending. */
     function pageOcrStatus(ocr, pageNumber) {
         if (pageNumber <= ocr.done) {
             return "completed";
@@ -350,7 +301,6 @@
         return ocr.status === "failed" ? "failed" : "pending";
     }
 
-    /** The OCR text lines of one page (lines with text only), loaded once. null when there is none yet. */
     async function fetchPageText(pageNumber) {
         if (!ocrTextCache[pageNumber]) {
             try {
@@ -366,7 +316,6 @@
         return ocrTextCache[pageNumber];
     }
 
-    /** "Post to database" is shown only when the server can reach a database (asked once). */
     async function isPostingEnabled() {
         if (postingEnabled === null) {
             try {
@@ -379,7 +328,6 @@
         return postingEnabled;
     }
 
-    /** The OCR line a value was read from (its index), or null. Used to mark it on the page. */
     function findSourceLine(lines, value) {
         function loose(text) {
             return String(text || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -397,13 +345,6 @@
         return null;
     }
 
-    /**
-     * Load the invoice of one page and return what the form shows:
-     *   { page, status, values, sources, line_items, ocrReady,
-     *     posting: { enabled, posted_at, staging_id, last_error },
-     *     summary: { invoices, saved, draft, posted },
-     *     invoice: { index, count, pages: [first page of every invoice], statuses: [...] } }
-     */
     async function invoiceView(pageNumber) {
         var all;
         try {
@@ -412,7 +353,7 @@
             if (error.code !== "OCR_NOT_DONE") {
                 throw error;
             }
-            return emptyInvoiceView(pageNumber);   // OCR still running: empty form, the banner shows the progress
+            return emptyInvoiceView(pageNumber);
         }
         var invoices = all.invoices;
         var index = 0;
@@ -425,7 +366,6 @@
         var ocr = await fetchPageText(invoice.page);
         var lines = ocr ? ocr.lines : [];
 
-        // Remember which OCR line each value was read from.
         var sources = {};
         Object.keys(invoice.extracted).forEach(function (key) {
             var line = invoice.extracted[key] ? findSourceLine(lines, invoice.extracted[key]) : null;
@@ -439,14 +379,15 @@
         });
         var summary = { invoices: invoices.length, saved: 0, draft: 0, posted: 0 };
         invoices.forEach(function (item) {
-            if (summary[item.status] !== undefined) {
-                summary[item.status] += 1;
+            var itemStatus = screenStatus(item);
+            if (summary[itemStatus] !== undefined) {
+                summary[itemStatus] += 1;
             }
         });
         var posting = invoice.posting || {};
         return {
             page: invoice.page,
-            status: invoice.status,
+            status: screenStatus(invoice),
             values: values,
             sources: sources,
             line_items: invoice.line_items || [],
@@ -462,12 +403,15 @@
                 index: index + 1,
                 count: invoices.length,
                 pages: invoices.map(function (item) { return item.page; }),
-                statuses: invoices.map(function (item) { return item.status; })
+                statuses: invoices.map(screenStatus)
             }
         };
     }
 
-    /** The form before OCR has finished: no values yet. */
+    function screenStatus(invoice) {
+        return invoice.transferred === "Y" ? "posted" : invoice.status;
+    }
+
     function emptyInvoiceView(pageNumber) {
         var values = {};
         FIELD_KEYS.forEach(function (key) { values[key] = ""; });
@@ -484,7 +428,6 @@
         };
     }
 
-    /** Save one invoice (status "draft" or "saved"). Empty values are sent as null. */
     async function saveInvoice(pageNumber, status, values, lineItems) {
         var sent = {};
         Object.keys(values).forEach(function (key) {
@@ -497,7 +440,6 @@
                 body: JSON.stringify({ values: sent, status: status, line_items: lineItems })
             });
         } catch (error) {
-            // The server lists the empty required fields: show each under its field.
             var missing = error.details && error.details.missing;
             if (Array.isArray(missing)) {
                 error.details = missing.map(function (key) {
@@ -509,25 +451,21 @@
         return invoiceView(pageNumber);
     }
 
-    /** Post the saved invoice of one page to the database. */
     async function postToDatabase(pageNumber) {
-        await App.apiRequest(documentUrl("/invoice-data/post"), {
+        return await App.apiRequest(documentUrl("/invoice-data/post"), {
             method: "POST",
             headers: JSON_HEADERS,
             body: JSON.stringify({ page: pageNumber })
         });
     }
 
-    /* =====================================================================
-       4. Document list (no document open)
-       ===================================================================== */
+    /* ---------------- 4. Document list ---------------- */
 
-    /** Show grey placeholder rows while the list loads. */
     function renderListSkeleton() {
         documentTableBody.textContent = "";
         for (var row = 0; row < 4; row += 1) {
             var tr = App.el("tr", "skeleton-row");
-            ["70%", "55%", "30%", "50%", "50%", "20%"].forEach(function (width) {
+            ["70%", "30%", "55%", "30%", "50%", "50%", "20%"].forEach(function (width) {
                 var cell = App.el("td");
                 var bar = App.el("span", "skeleton skeleton--line");
                 bar.style.width = width;
@@ -538,7 +476,6 @@
         }
     }
 
-    /** Load all documents and show the list. */
     async function loadDocumentList() {
         listSection.hidden = false;
         renderListSkeleton();
@@ -555,17 +492,14 @@
         renderDocumentList();
     }
 
-    /** True when the document matches the search text. */
     function matchesSearch(item, query) {
         if (!query) {
             return true;
         }
         return String(item.original_filename || "").toLowerCase().indexOf(query) !== -1 ||
-            String(item.reference_no || "").toLowerCase().indexOf(query) !== -1 ||
             item.document_id.indexOf(query) !== -1;
     }
 
-    /** Draw the document list, filtered by the search text. */
     function renderDocumentList() {
         var query = searchInput.value.trim().toLowerCase();
         var visible = state.documents.filter(function (item) { return matchesSearch(item, query); });
@@ -592,14 +526,12 @@
         }
     }
 
-    /** Create one row of the document list. */
     function createDocumentRow(item, index) {
         var href = App.url("/review/" + encodeURIComponent(item.document_id));
         var row = App.el("tr", "doc-row");
         row.setAttribute("data-href", href);
         row.style.animationDelay = Math.min(index * 30, 300) + "ms";
 
-        // File: badge, name and reference number
         var fileCell = App.el("td");
         var fileWrap = App.el("div", "doc-row__file");
         var badge = App.el("span", "file-badge is-pdf");
@@ -611,21 +543,21 @@
         link.href = href;
         link.title = item.original_filename;
         textWrap.appendChild(link);
-        var reference = App.el("span", "doc-row__id", item.reference_no || item.document_id.slice(0, 12) + "…");
-        reference.title = "Document ID: " + item.document_id;
-        textWrap.appendChild(reference);
+        var documentIdText = App.el("span", "doc-row__id", item.document_id);
+        documentIdText.title = "Document ID";
+        textWrap.appendChild(documentIdText);
         fileWrap.appendChild(textWrap);
         fileCell.appendChild(fileWrap);
 
-        var dateCell = App.el("td", "doc-row__date", App.formatRelativeTime(item.created_at));
-        dateCell.title = App.formatDateTime(item.created_at);
+        var dateCell = App.el("td", "doc-row__date", App.formatRelativeTime(item.creation_date));
+        dateCell.title = App.formatDateTime(item.creation_date);
         var pagesCell = App.el("td", "doc-table__num", item.page_count);
+        var dpiCell = App.el("td", "doc-table__num", item.dpi || "Original");
 
         var ocrNames = { done: "completed", failed: "failed", queued: "queued", running: "running" };
         var ocrCell = App.el("td");
         ocrCell.appendChild(App.createStatusBadge(item.ocr_status ? (ocrNames[item.ocr_status] || item.ocr_status) : "not_started"));
 
-        // Review: status, and "2 / 5 saved" when the document has more than one invoice
         var reviewCell = App.el("td");
         var review = item.review;
         if (review && review.status) {
@@ -639,7 +571,6 @@
             reviewCell.appendChild(App.el("span", "text-muted", DASH));
         }
 
-        // Delete button and arrow
         var actionsCell = App.el("td");
         var actions = App.el("div", "doc-row__actions");
         actionsCell.appendChild(actions);
@@ -652,19 +583,18 @@
         actions.appendChild(deleteButton);
         actions.appendChild(App.icon("chevron-right", "doc-row__chevron"));
 
-        [fileCell, dateCell, pagesCell, ocrCell, reviewCell, actionsCell].forEach(function (cell) {
+        [fileCell, dpiCell, dateCell, pagesCell, ocrCell, reviewCell, actionsCell].forEach(function (cell) {
             row.appendChild(cell);
         });
         return row;
     }
 
-    /** Ask, then delete a whole document (file, page pictures, OCR text and invoice data). */
     async function deleteDocument(id, button) {
         var item = state.documents.filter(function (doc) { return doc.document_id === id; })[0];
         if (!item) {
             return;
         }
-        var name = item.original_filename + (item.reference_no ? " (" + item.reference_no + ")" : "");
+        var name = item.original_filename;
         if (!window.confirm("Delete " + name + "?\n\nThe uploaded file, page images, OCR text and all saved or draft data " +
                 "will be removed. This cannot be undone.")) {
             return;
@@ -684,11 +614,8 @@
         App.toast({ type: "success", title: "Document deleted", message: name, timeout: 3000 });
     }
 
-    /* =====================================================================
-       5. Workspace and invoice form
-       ===================================================================== */
+    /* ---------------- 5. Workspace and invoice form ---------------- */
 
-    /** Open the document: its pages, its OCR state and the invoice of the first page. */
     async function loadDocument() {
         reviewSection.hidden = false;
         restoreLayout();
@@ -713,7 +640,6 @@
         }
     }
 
-    /** Lock the form (the document could not be loaded). */
     function disableForm() {
         saveDraftButton.disabled = true;
         saveChangesButton.disabled = true;
@@ -721,7 +647,6 @@
         invoiceForm.querySelectorAll("input, select").forEach(function (input) { input.disabled = true; });
     }
 
-    /** Show the document: file name and details at the top, and the page thumbnails. */
     function applyDocument(info, ocr) {
         var count = info.page_count || 0;
         var pdf = info.file_type === "pdf";
@@ -736,19 +661,17 @@
         reviewFileIcon.className = "file-badge" + (pdf ? " is-pdf" : "");
         reviewFileIcon.textContent = "";
         reviewFileIcon.appendChild(App.icon(pdf ? "file" : "image"));
-        reviewMeta.textContent = (info.reference_no ? info.reference_no + " · " : "") +
+        reviewMeta.textContent =
             String(info.file_type || "").toUpperCase() + " · " + count + (count === 1 ? " page" : " pages") + " · " +
             (info.dpi ? info.dpi + " DPI" : "original resolution");
         renderThumbnails();
         updateOcrBanner();
     }
 
-    /** True when the open page's invoice is the one in the form. (One page = one invoice.) */
     function invoiceContains(pageNumber) {
         return Boolean(state.data && state.data.page === pageNumber);
     }
 
-    /** Show or hide the "reading invoice" animation. */
     function setInvoiceLoading(loading) {
         invoiceForm.classList.toggle("is-loading", loading);
         invoiceBar.classList.toggle("is-loading", loading);
@@ -756,21 +679,18 @@
         syncFormWithPage();
     }
 
-    /** While the form holds the invoice of another page (still loading, or loading failed) it is locked. */
     function syncFormWithPage() {
         var mismatch = Boolean(state.currentPage && state.data && !invoiceContains(state.currentPage));
         invoiceForm.classList.toggle("is-stale", mismatch && !invoiceForm.classList.contains("is-loading"));
         updateInvoiceBar();
     }
 
-    /** After saving or re-reading: if the open page has another invoice, load it. */
     function ensureInvoiceMatchesPage() {
         if (state.currentPage && state.data && !invoiceContains(state.currentPage)) {
             loadInvoiceData(state.currentPage);
         }
     }
 
-    /** Load the invoice of a page into the form. Older answers are ignored. */
     async function loadInvoiceData(pageNumber) {
         var requestId = ++state.invoiceRequestId;
         setInvoiceLoading(true);
@@ -790,7 +710,6 @@
         }
     }
 
-    /** Open another page. Unsaved changes are first saved as a draft (every page is its own invoice). */
     async function goToPage(pageNumber) {
         if (!state.pages[pageNumber - 1] || state.switching) {
             return;
@@ -801,7 +720,7 @@
             var saved = await save("draft", true);
             state.switching = false;
             if (!saved) {
-                return;   // Stay, so the user can fix the values.
+                return;
             }
         }
         selectPage(pageNumber);
@@ -810,7 +729,6 @@
         }
     }
 
-    /** The bar that says "Invoice 2 of 5 · Page 2". Hidden for a one-page document. */
     function updateInvoiceBar() {
         if (!state.data || !state.currentPage) {
             invoiceBar.hidden = true;
@@ -825,7 +743,6 @@
         invoiceBar.hidden = state.pages.length <= 1;
     }
 
-    /** Connect each form field to its elements. */
     function bindFields() {
         FIELD_KEYS.forEach(function (key) {
             var wrap = invoiceForm.querySelector('[data-key="' + key + '"]');
@@ -839,16 +756,9 @@
         });
     }
 
-    /** Select the currency and show it in front of every money field ("PKR Rs"). */
     function setCurrency(code) {
-        var select = fields.currency.input;
-        code = code || "";
-        if (code && !select.querySelector('option[value="' + code + '"]')) {
-            var option = App.el("option", null, code);
-            option.value = code;
-            select.appendChild(option);
-        }
-        select.value = code;
+        code = String(code || "").trim();
+        fields.currency.input.value = code;
         var symbol = CURRENCY_SYMBOLS[code] || "";
         var prefix = code ? (symbol && symbol !== code ? code + " " + symbol : code) : "";
         invoiceForm.querySelectorAll("[data-currency-prefix]").forEach(function (element) {
@@ -859,7 +769,6 @@
         });
     }
 
-    /** Put a value into one field (money as 1,234.50). */
     function setFieldValue(key, value) {
         var field = fields[key];
         value = value === null || value === undefined ? "" : String(value);
@@ -873,7 +782,6 @@
         updateClearButton(key);
     }
 
-    /** The value of a field as it is saved. Returns { value, error }. */
     function readField(key) {
         var field = fields[key];
         var text = field.input.value.trim();
@@ -894,15 +802,16 @@
         return { value: text, error: null };
     }
 
-    /** Show the small x button of a field only when it has a value. */
     function updateClearButton(key) {
+        if (key === "po_number") {
+            showLinePo();
+        }
         var field = fields[key];
         if (field.clear) {
             field.clear.hidden = !field.input.value || field.input.disabled;
         }
     }
 
-    /** Empty the note under a field (only error messages are shown there). */
     function resetNote(key) {
         var field = fields[key];
         if (!field.wrap.classList.contains("has-error")) {
@@ -911,13 +820,11 @@
         }
     }
 
-    /** Remove the error of one field. */
     function clearFieldError(key) {
         fields[key].wrap.classList.remove("has-error");
         fields[key].input.removeAttribute("aria-invalid");
     }
 
-    /** Show an error under one field. */
     function setFieldError(key, message) {
         var field = fields[key];
         field.wrap.classList.add("has-error");
@@ -926,7 +833,6 @@
         field.note.textContent = message;
     }
 
-    /** Remember whether there are unsaved changes. */
     function setDirty(dirty) {
         state.dirty = dirty;
         saveState.classList.toggle("is-dirty", dirty);
@@ -934,7 +840,6 @@
         updatePostButton();
     }
 
-    /** Fill the form and the line items with the invoice from the server. */
     function applyInvoiceData(data) {
         clearActiveInput();
         state.data = data;
@@ -961,7 +866,7 @@
         renderLines();
         FIELD_KEYS.forEach(resetNote);
         invoiceStatus.textContent = "";
-        invoiceStatus.appendChild(App.createStatusBadge(data.status));
+        invoiceStatus.appendChild(App.createStatusBadge(isPosted() ? "saved" : data.status));
         reextractButton.hidden = !data.ocrReady;
         setDirty(false);
         updateOcrBanner();
@@ -971,29 +876,26 @@
         updateThumbnailStates();
     }
 
-    /** True when the open invoice is posted to the database (then it is read-only). */
     function isPosted() {
         return Boolean(state.data && state.data.status === "posted");
     }
 
-    /** "Post to database": shown until the invoice is posted, usable only for a saved invoice without changes. */
     function updatePostButton() {
         var enabled = Boolean(state.data && state.data.posting && state.data.posting.enabled);
         var saved = Boolean(state.data && state.data.status === "saved");
         postButton.hidden = isPosted();
         postButton.disabled = !enabled || !saved || state.dirty || state.posting;
         if (!enabled) {
-            postButton.title = "Posting to the database is not set up in this project.";
+            postButton.title = "Posting to matching is not set up in this project.";
         } else if (state.dirty) {
             postButton.title = "Save your changes first.";
         } else if (state.data && !saved) {
             postButton.title = "Use Save changes first. Only saved invoices can be posted.";
         } else {
-            postButton.title = "Send this saved invoice to the database. It cannot be changed afterwards.";
+            postButton.title = "Send this saved invoice to matching. It cannot be changed afterwards.";
         }
     }
 
-    /** Lock the form of a posted invoice and show where it went. */
     function applyPostingState() {
         var posted = isPosted();
         var posting = (state.data && state.data.posting) || {};
@@ -1007,29 +909,27 @@
                 input.disabled = posted;
             }
         });
-        addLineButton.disabled = true;   // new line items are not added in this project
+        addLineButton.disabled = true;
         addLineButton.title = "This project does not store line items yet.";
         saveDraftButton.hidden = posted;
         saveChangesButton.hidden = posted;
         reextractButton.hidden = posted || !(state.data && state.data.ocrReady);
         if (posted) {
             clearActiveInput();
-            saveState.textContent = "Posted to database" +
+            saveState.textContent = "Transferred" +
                 (posting.staging_id ? " · ID " + posting.staging_id : "") +
                 (posting.posted_at ? " · " + App.formatRelativeTime(posting.posted_at) : "");
         } else if (posting.last_error && state.data.status === "saved" && !state.dirty) {
-            saveState.textContent = "Last post failed: " + posting.last_error;
+            saveState.textContent = "Not transferred: " + posting.last_error;
         }
         updatePostButton();
     }
 
-    /** First pages of the invoices that are saved but not posted yet. */
     function savedInvoicePages() {
         var invoice = (state.data && state.data.invoice) || { pages: [], statuses: [] };
         return invoice.pages.filter(function (page, index) { return invoice.statuses[index] === "saved"; });
     }
 
-    /** The line under the file name: "5 invoices · 2 saved · 1 posted" and "Post all saved". */
     function updateDocBar() {
         var summary = state.data && state.data.summary;
         if (!summary || !summary.invoices) {
@@ -1040,11 +940,11 @@
         if (summary.draft) {
             parts.push(summary.draft + " draft");
         }
-        parts.push(summary.posted + " posted");
+        parts.push(summary.posted + " transferred");
         docBarCounts.textContent = parts.join(" · ");
         docBar.hidden = false;
         if (state.postingAll) {
-            return;   // The button shows the progress.
+            return;
         }
         var waiting = savedInvoicePages().length;
         postAllButton.hidden = !state.data.posting.enabled || waiting === 0;
@@ -1052,11 +952,8 @@
         postAllLabel.textContent = "Post all saved (" + waiting + ")";
     }
 
-    /* =====================================================================
-       6. Line items
-       ===================================================================== */
+    /* ---------------- 6. Line items ---------------- */
 
-    /** Create one editable cell of the line items table. */
     function createCellInput(rowIndex, key, value) {
         var column = COLUMNS[key];
         var input = App.el("input", "cell-input" + (column.number ? " cell-input--num" : ""));
@@ -1073,7 +970,6 @@
         return input;
     }
 
-    /** Draw the line items table. */
     function renderLines() {
         lineBody.textContent = "";
         state.lines.forEach(function (line, index) {
@@ -1090,6 +986,7 @@
             checkCell.appendChild(check);
             row.appendChild(checkCell);
             row.appendChild(App.el("td", "line-table__serial", index + 1));
+            row.appendChild(App.el("td", "line-table__po"));
             COLUMN_KEYS.forEach(function (key) {
                 var cell = App.el("td");
                 cell.setAttribute("data-col", key);
@@ -1099,12 +996,19 @@
             lineBody.appendChild(row);
         });
         var count = state.lines.length;
+        showLinePo();
         lineEmpty.hidden = count !== 0;
         lineCount.textContent = count ? count + (count === 1 ? " item" : " items") : "";
         updateLineSelection();
     }
 
-    /** The delete button works only when rows are selected. */
+    function showLinePo() {
+        var poNumber = fields.po_number.input.value.trim();
+        lineBody.querySelectorAll(".line-table__po").forEach(function (cell) {
+            cell.textContent = poNumber || DASH;
+        });
+    }
+
     function updateLineSelection() {
         var selected = state.lines.filter(function (line) { return line.selected; }).length;
         deleteLinesButton.disabled = selected === 0;
@@ -1112,7 +1016,6 @@
         lineSelectAll.indeterminate = selected > 0 && selected < state.lines.length;
     }
 
-    /** Add an empty row. */
     function addLine() {
         state.lines.push(emptyLine());
         renderLines();
@@ -1121,14 +1024,12 @@
         inputs[inputs.length - 1].focus();
     }
 
-    /** Delete the selected rows. */
     function deleteSelectedLines() {
         state.lines = state.lines.filter(function (line) { return !line.selected; });
         renderLines();
         setDirty(true);
     }
 
-    /** Show or hide the table columns chosen in "Edit Columns". */
     function applyColumnVisibility() {
         Object.keys(state.columns).forEach(function (key) {
             lineTable.classList.toggle("hide-" + key, !state.columns[key]);
@@ -1138,17 +1039,13 @@
         });
     }
 
-    /** Open or close the "Edit Columns" menu. */
     function toggleColumnMenu(show) {
         columnMenu.hidden = !show;
         editColumnsButton.setAttribute("aria-expanded", String(show));
     }
 
-    /* =====================================================================
-       7. Click the page to fill a field
-       ===================================================================== */
+    /* ---------------- 7. Click the page to fill a field ---------------- */
 
-    /** What the input is: { kind, label, key } for a form field, { kind, label, column, row } for a table cell. */
     function describeInput(input) {
         if (!input) {
             return null;
@@ -1166,12 +1063,10 @@
         return null;
     }
 
-    /** True when clicked text may be copied into this input. */
     function isFillable(description) {
         return !isPosted() && Boolean(description) && description.kind !== "select";
     }
 
-    /** Select a field: the next text clicked on the page fills it. */
     function setActiveInput(input) {
         if (state.activeInput === input) {
             return;
@@ -1192,7 +1087,6 @@
         showSource(description.key ? state.sources[description.key] || null : null);
     }
 
-    /** Unselect the selected field. */
     function clearActiveInput() {
         if (state.activeInput) {
             var description = describeInput(state.activeInput);
@@ -1208,7 +1102,6 @@
         updateHint();
     }
 
-    /** The hint under the page: what clicking on the page will do. */
     function updateHint() {
         var description = describeInput(state.activeInput);
         viewerHint.textContent = "";
@@ -1222,7 +1115,6 @@
         }
     }
 
-    /** Mark the OCR line the selected field was read from. source: { page, line } or null. */
     function showSource(source) {
         state.activeSource = source;
         if (source && source.page !== state.currentPage && source.page <= state.pages.length) {
@@ -1233,7 +1125,6 @@
         applySourceMark();
     }
 
-    /** Draw the "read from here" mark on the page. */
     function applySourceMark() {
         ocrOverlay.querySelectorAll(".is-source").forEach(function (shape) { shape.classList.remove("is-source"); });
         var source = state.activeSource;
@@ -1247,7 +1138,6 @@
         }
     }
 
-    /** Copy the clicked OCR line into the selected field or cell. */
     function fillFromLine(line, lineIndex) {
         var input = state.activeInput;
         var description = describeInput(input);
@@ -1279,11 +1169,8 @@
         }
     }
 
-    /* =====================================================================
-       8. Save, re-read, post
-       ===================================================================== */
+    /* ---------------- 8. Save, re-read, post ---------------- */
 
-    /** Read the form and the line items. Returns { values, lineItems, errors }. */
     function collectForm(status) {
         var errors = [];
         var values = {};
@@ -1318,7 +1205,6 @@
         return { values: values, lineItems: lineItems, errors: errors };
     }
 
-    /** Show errors under their fields or cells, and move to the first one. */
     function showErrors(errors) {
         var first = null;
         errors.forEach(function (error) {
@@ -1341,17 +1227,12 @@
         }
     }
 
-    /** Remove all errors. */
     function clearErrors() {
         FIELD_KEYS.forEach(clearFieldError);
         lineBody.querySelectorAll(".is-invalid").forEach(function (cell) { cell.classList.remove("is-invalid"); });
         App.clearMessage(reviewMessage);
     }
 
-    /**
-     * Save the invoice in the form as "draft" or "saved". automatic = saved as a draft
-     * because another page is opened. Returns true when saved.
-     */
     async function save(status, automatic) {
         if (state.saving) {
             return false;
@@ -1403,7 +1284,6 @@
         }
     }
 
-    /** Read every invoice of the document again from the OCR text (posted invoices stay as they are). */
     async function reextract() {
         var summary = (state.data && state.data.summary) || {};
         if ((state.dirty || summary.saved || summary.draft) &&
@@ -1426,40 +1306,27 @@
         }
     }
 
-    /** Post the open (saved) invoice to the database. */
     async function postInvoice() {
         if (!state.data || state.data.status !== "saved" || state.dirty || state.posting) {
-            return;
-        }
-        var invoice = state.data.invoice;
-        var label = invoice.count > 1 ? "invoice " + invoice.index + " of " + invoice.count : "this invoice";
-        if (!window.confirm("Post " + label + " to the database? After posting it can no longer be changed here.")) {
             return;
         }
         state.posting = true;
         updatePostButton();
         try {
-            await postToDatabase(state.data.page);
-            var data = await invoiceView(state.data.page);
-            state.invoiceRequestId++;
-            applyInvoiceData(data);
-            App.toast({
-                type: "success",
-                title: "Posted to database",
-                message: data.posting.staging_id ? "Staging ID " + data.posting.staging_id : "",
-                timeout: 3500
-            });
+            var posted = await postToDatabase(state.data.page);
+            state.data.status = "posted";
+            var scId = posted && posted.posting ? posted.posting.staging_id : null;
+            window.location.href = App.url(scId ? "/matching/" + scId : "/matching");
         } catch (error) {
             App.showMessage(reviewMessage, "error", error.message);
-            App.toast({ type: "error", title: "Not posted", message: error.message });
-            await loadInvoiceData(state.currentPage);   // Shows the stored error; the invoice stays "saved".
+            App.toast({ type: "error", title: "Not transferred", message: error.message });
+            await loadInvoiceData(state.currentPage);
         } finally {
             state.posting = false;
             updatePostButton();
         }
     }
 
-    /** Post every saved invoice of the document, one after another, and report the result. */
     async function postAllSaved() {
         if (state.postingAll || state.posting) {
             return;
@@ -1474,7 +1341,7 @@
             return;
         }
         if (!window.confirm(count + (count === 1 ? " saved invoice" : " saved invoices") +
-                " will be posted to the database. After posting they can no longer be changed here. Continue?")) {
+                " will be posted to matching. After posting they can no longer be changed here. Continue?")) {
             return;
         }
         state.postingAll = true;
@@ -1492,7 +1359,7 @@
             } catch (error) {
                 failures.push({ page: pages[i], message: error.message });
                 if (error.status === 503) {
-                    break;   // The database cannot be reached: the rest would fail the same way.
+                    break;
                 }
             }
         }
@@ -1501,13 +1368,13 @@
         await loadInvoiceData(state.currentPage);
 
         if (!failures.length) {
-            App.toast({ type: "success", title: posted + " posted to database", timeout: 3500 });
+            App.toast({ type: "success", title: posted + " transferred", timeout: 3500 });
             return;
         }
         var skipped = count - posted - failures.length;
         App.toast({
             type: posted ? "warning" : "error",
-            title: posted + " posted, " + failures.length + " failed" + (skipped ? ", " + skipped + " not tried" : ""),
+            title: posted + " transferred, " + failures.length + " failed" + (skipped ? ", " + skipped + " not tried" : ""),
             message: failures[0].message
         });
         var shown = failures.slice(0, 5).map(function (failure) {
@@ -1519,11 +1386,8 @@
         App.showMessage(reviewMessage, "error", "Not posted. " + shown.join(" "));
     }
 
-    /* =====================================================================
-       9. Pages, viewer and OCR text
-       ===================================================================== */
+    /* ---------------- 9. Pages, viewer and OCR text ---------------- */
 
-    /** Draw the page thumbnails on the left. */
     function renderThumbnails() {
         pageList.textContent = "";
         state.pages.forEach(function (page) {
@@ -1552,13 +1416,12 @@
         updateThumbnailStates();
     }
 
-    /** Colour the dot of every thumbnail by its OCR state and mark the open page. */
     function updateThumbnailStates() {
         pageList.querySelectorAll(".thumb").forEach(function (button) {
             var number = Number(button.getAttribute("data-page-number"));
             var pageState = state.pages[number - 1].ocr_status;
             if (pageState === "pending" && state.document.ocr.status === "running" && number === state.document.ocr.done + 1) {
-                pageState = "running";   // the page OCR is reading right now
+                pageState = "running";
             }
             button.querySelector(".thumb__dot").className = "thumb__dot is-" + pageState;
             button.title = "Page " + number + " · " + App.statusLabel(pageState);
@@ -1572,13 +1435,11 @@
         });
     }
 
-    /** The page number in the address (#page=3). */
     function pageFromHash() {
         var match = /^#page=([0-9]+)$/.exec(window.location.hash);
         return match ? Number(match[1]) : null;
     }
 
-    /** Show a page: its picture and its OCR text. */
     function selectPage(pageNumber) {
         var page = state.pages[pageNumber - 1];
         if (!page) {
@@ -1599,18 +1460,17 @@
         loadPageOcr(pageNumber);
     }
 
-    /** Load the page picture into the viewer. */
     function loadPageImage(page) {
         var source = App.url(page.image_url);
         pageImageMessage.hidden = true;
         viewerPage.hidden = false;
         if (pageImage.getAttribute("src") === source && pageImage.complete && pageImage.naturalWidth) {
-            state.naturalWidth = pageImage.naturalWidth;   // Already shown.
+            state.naturalWidth = pageImage.naturalWidth;
             state.naturalHeight = pageImage.naturalHeight;
             applyZoom();
             return;
         }
-        state.naturalWidth = 0;    // The size is known when the new picture has loaded.
+        state.naturalWidth = 0;
         state.naturalHeight = 0;
         viewerPage.classList.add("is-loading");
         pageLoading.hidden = false;
@@ -1619,20 +1479,17 @@
         viewerCanvas.scrollTop = 0;
     }
 
-    /** The zoom at which the whole page fits into the viewer. */
     function fitScale() {
         var style = window.getComputedStyle(viewerCanvas);
         var width = viewerCanvas.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
         var height = viewerCanvas.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
         var scale = width / (state.naturalWidth || 1);
-        // On small screens the viewer grows with the page, so only the width counts there.
         if (state.naturalHeight && height > 200 && window.matchMedia("(min-width: 1001px)").matches) {
             scale = Math.min(scale, height / state.naturalHeight);
         }
         return clamp(scale, ZOOM_MIN, ZOOM_MAX);
     }
 
-    /** Apply the zoom to the page picture (the text boxes follow it). */
     function applyZoom() {
         if (!state.naturalWidth) {
             return;
@@ -1648,32 +1505,28 @@
         zoomInButton.disabled = state.scale >= ZOOM_MAX;
     }
 
-    /** Zoom in or out. */
     function zoomBy(factor) {
         state.zoomMode = "manual";
         state.scale = clamp(state.scale * factor, ZOOM_MIN, ZOOM_MAX);
         applyZoom();
     }
 
-    /** Zoom so that the whole page fits. */
     function zoomToFit() {
         state.zoomMode = "fit";
         applyZoom();
     }
 
-    /** Load the OCR text of a page into the OCR tab and onto the page picture. */
     async function loadPageOcr(pageNumber) {
         var requestId = ++state.pageRequestId;
         state.result = null;
         renderOcrLoading();
         var ocr = await fetchPageText(pageNumber);
         if (requestId !== state.pageRequestId) {
-            return;   // Another page was opened meanwhile.
+            return;
         }
         renderOcrResult(ocr);
     }
 
-    /** Empty the OCR tab. */
     function resetOcrPanel() {
         ocrDetails.hidden = true;
         ocrMessage.hidden = true;
@@ -1683,7 +1536,6 @@
         ocrOverlay.textContent = "";
     }
 
-    /** Grey placeholder lines while the OCR text loads. */
     function renderOcrLoading() {
         resetOcrPanel();
         var skeleton = App.el("li", "ocr-skeleton");
@@ -1695,7 +1547,6 @@
         ocrLines.appendChild(skeleton);
     }
 
-    /** A message in the OCR tab (for example "no text found"). */
     function showOcrMessage(kind, text) {
         ocrMessage.className = "ocr-message" + (kind ? " is-" + kind : "");
         ocrMessage.textContent = "";
@@ -1704,10 +1555,6 @@
         ocrMessage.hidden = false;
     }
 
-    /**
-     * Show the OCR text of the page: the numbers, the clickable lines and the boxes on the picture.
-     * ocr: { seconds, lines: [{ text, score, box }] } or null when the page has not been read yet.
-     */
     function renderOcrResult(ocr) {
         resetOcrPanel();
         if (!ocr) {
@@ -1745,7 +1592,6 @@
         applySourceMark();
     }
 
-    /** One clickable line in the OCR tab. */
     function createLineItem(line, index) {
         var item = App.el("li");
         var button = App.el("button", "ocr-line");
@@ -1761,7 +1607,6 @@
         return item;
     }
 
-    /** Draw the OCR text boxes on top of the page picture. box = [left, top, right, bottom]. */
     function renderOverlay() {
         ocrOverlay.textContent = "";
         if (!state.result || !state.result.lines.length || !state.naturalWidth || !state.naturalHeight) {
@@ -1782,7 +1627,6 @@
         ocrOverlay.classList.toggle("is-hidden", !overlayToggle.checked);
     }
 
-    /** Scroll the viewer so the box is in the middle (only when it is not visible). */
     function centerBoxInViewer(box) {
         var outer = viewerCanvas.getBoundingClientRect();
         var inner = box.getBoundingClientRect();
@@ -1796,7 +1640,6 @@
         }
     }
 
-    /** Highlight one OCR line on the page and in the OCR tab. reveal: "box", "line" or null. */
     function highlightLine(index, reveal) {
         ocrOverlay.querySelectorAll(".is-highlighted").forEach(function (shape) { shape.classList.remove("is-highlighted"); });
         ocrLines.querySelectorAll(".is-highlighted").forEach(function (line) { line.classList.remove("is-highlighted"); });
@@ -1819,7 +1662,6 @@
         }
     }
 
-    /** Copy the OCR text of the page. */
     async function copyPageText() {
         if (!state.result || !state.result.text) {
             return;
@@ -1831,7 +1673,6 @@
         }
     }
 
-    /** Switch between the "Invoice details" and "OCR text" tabs. */
     function switchTab(name, moveFocus) {
         var showDetails = name === "details";
         tabDetails.setAttribute("aria-selected", String(showDetails));
@@ -1845,16 +1686,13 @@
         }
     }
 
-    /* =====================================================================
-       10. OCR progress and the divider
-       ===================================================================== */
+    /* ---------------- 10. OCR progress and the divider ---------------- */
 
     function isOcrRunning() {
         var status = state.document.ocr.status;
         return status === "queued" || status === "running";
     }
 
-    /** The banner above the form: OCR running, not started, or failed. */
     function updateOcrBanner() {
         if (!state.document) {
             return;
@@ -1880,7 +1718,6 @@
         }
     }
 
-    /** Start OCR for this document. */
     async function runOcr() {
         runOcrButton.disabled = true;
         App.clearMessage(reviewMessage);
@@ -1895,7 +1732,6 @@
         }
     }
 
-    /** Ask the server for the OCR progress every few seconds. */
     function startPolling() {
         if (!state.polling) {
             state.polling = true;
@@ -1923,7 +1759,7 @@
         if (current && current.ocr_status !== before) {
             loadPageOcr(state.currentPage);
             if (!state.dirty) {
-                loadInvoiceData(state.currentPage);   // The open page was just read: fill the form.
+                loadInvoiceData(state.currentPage);
             }
         }
         if (isOcrRunning()) {
@@ -1941,7 +1777,6 @@
         }
     }
 
-    /** Set the width of the left side (the page viewer). */
     function setLeftWidth(pixels) {
         var total = workspace.getBoundingClientRect().width;
         var width = clamp(pixels, SPLIT_MIN_LEFT, Math.max(SPLIT_MIN_LEFT, total - SPLIT_MIN_RIGHT - 10));
@@ -1952,7 +1787,6 @@
         return width;
     }
 
-    /** Use the panel width and table columns the user chose last time. */
     function restoreLayout() {
         var saved = Number(storageGet("reviewLeftWidth"));
         if (saved && window.matchMedia("(min-width: 1001px)").matches) {
@@ -1965,15 +1799,12 @@
                     state.columns[key] = columns[key];
                 }
             });
-        } catch (error) { /* Keep the default columns. */ }
+        } catch (error) { }
         applyColumnVisibility();
     }
 
-    /* =====================================================================
-       Events
-       ===================================================================== */
+    /* ---------------- Events ---------------- */
 
-    // Document list: search, delete, open
     searchInput.addEventListener("input", renderDocumentList);
     documentTableBody.addEventListener("click", function (event) {
         var deleteButton = event.target.closest("[data-delete-id]");
@@ -1987,7 +1818,6 @@
         }
     });
 
-    // Form fields
     bindFields();
     FIELD_KEYS.forEach(function (key) {
         var field = fields[key];
@@ -2027,14 +1857,12 @@
     });
     invoiceForm.addEventListener("submit", function (event) { event.preventDefault(); });
 
-    // Selecting a field or a table cell (for click-to-fill)
     document.addEventListener("focusin", function (event) {
         if (event.target.matches && event.target.matches(".field input, .field select, .cell-input")) {
             setActiveInput(event.target);
         }
     });
 
-    // Line items
     lineBody.addEventListener("input", function (event) {
         var input = event.target;
         if (input.hasAttribute("data-col")) {
@@ -2087,7 +1915,6 @@
     });
     document.addEventListener("click", function () { toggleColumnMenu(false); });
 
-    // Save, re-read, post, OCR
     saveDraftButton.addEventListener("click", function () { save("draft"); });
     saveChangesButton.addEventListener("click", function () { save("saved"); });
     postButton.addEventListener("click", postInvoice);
@@ -2095,7 +1922,6 @@
     reextractButton.addEventListener("click", reextract);
     runOcrButton.addEventListener("click", runOcr);
 
-    // Tabs
     tabDetails.addEventListener("click", function () { switchTab("details", false); });
     tabOcr.addEventListener("click", function () { switchTab("ocr", false); });
     [tabDetails, tabOcr].forEach(function (tab) {
@@ -2108,7 +1934,6 @@
     });
     copyButton.addEventListener("click", copyPageText);
 
-    // Pages
     pageList.addEventListener("click", function (event) {
         var button = event.target.closest(".thumb");
         if (button) {
@@ -2137,7 +1962,6 @@
         pageImageMessage.textContent = "The page image could not be loaded.";
     });
 
-    // Zoom and text boxes
     zoomInButton.addEventListener("click", function () { zoomBy(ZOOM_STEP); });
     zoomOutButton.addEventListener("click", function () { zoomBy(1 / ZOOM_STEP); });
     zoomFitButton.addEventListener("click", zoomToFit);
@@ -2150,10 +1974,9 @@
         }
     });
 
-    // Boxes on the page: hover highlights the line, click fills the selected field
     ocrOverlay.addEventListener("mousedown", function (event) {
         if (event.target.closest("[data-line]")) {
-            event.preventDefault();   // Keep the selected field focused.
+            event.preventDefault();
         }
     });
     ocrOverlay.addEventListener("mouseover", function (event) {
@@ -2181,7 +2004,6 @@
         }
     });
 
-    // Lines in the OCR tab
     ocrLines.addEventListener("mouseover", function (event) {
         var line = event.target.closest(".ocr-line");
         if (line) {
@@ -2202,7 +2024,6 @@
         }
     });
 
-    // Divider between the page and the form: drag it, or use the arrow keys
     splitter.addEventListener("pointerdown", function (event) {
         event.preventDefault();
         splitter.setPointerCapture(event.pointerId);
@@ -2237,7 +2058,6 @@
         storageSet("reviewLeftWidth", String(Math.round(width)));
     });
 
-    // Leaving with unsaved changes
     window.addEventListener("beforeunload", function (event) {
         if (state.dirty) {
             event.preventDefault();
@@ -2251,7 +2071,6 @@
         }
     });
 
-    // Keys: arrows / Page Up / Page Down change the page, + - 0 zoom, Esc unselects the field
     document.addEventListener("keydown", function (event) {
         if (!state.pages.length || event.altKey || event.ctrlKey || event.metaKey) {
             return;
@@ -2282,7 +2101,6 @@
         }
     });
 
-    // Start
     updateHint();
     if (documentId) {
         loadDocument();

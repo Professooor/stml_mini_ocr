@@ -1,5 +1,3 @@
-"""Run OCR in one background thread, taking documents from a queue."""
-
 import logging
 import queue
 import threading
@@ -13,7 +11,6 @@ _ocr_queue = queue.Queue()
 
 
 def queue_ocr(document_id):
-    """Put a document in line for OCR and return at once."""
     metadata = document_metadata_service.read_metadata(document_id)
     if not metadata.get("page_count"):
         raise ServiceError(
@@ -64,7 +61,6 @@ def get_ocr_progress(document_id):
 
 
 def recover_interrupted_jobs():
-    """At startup, a document still "queued" or "running" was cut off by a shutdown."""
     for document_dir in storage_service.documents_root().iterdir():
         metadata_path = document_dir / "document.json"
         if not metadata_path.exists():

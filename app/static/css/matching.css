@@ -1,0 +1,440 @@
+/* ---------- matching.css - styles for the Matching page only ---------- */
+
+/* ---------- Result of the totals check ---------- */
+.result {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 0 7px 0 5px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-full);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+.result .icon {
+    width: 13px;
+    height: 13px;
+}
+
+.result--ok {
+    border-color: var(--success-border);
+    background: var(--success-soft);
+    color: var(--success);
+}
+
+.result--stop {
+    border-color: var(--danger-border);
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+/* ---------- One invoice ---------- */
+.matching-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.matching-head__text {
+    flex: 1 1 220px;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+}
+
+.matching-head__title {
+    font-size: 14px;
+    line-height: 1.2;
+}
+
+/* ---------- Header, lines and totals, below each other ---------- */
+.matching-panels {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    min-width: 0;
+}
+
+.matching-panels > * {
+    min-width: 0;
+}
+
+/* ---------- Tables ---------- */
+.check-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+
+.check-table th,
+.check-table td {
+    padding: 3px 8px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: middle;
+}
+
+.check-table tbody tr:last-child th,
+.check-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.check-table thead th {
+    background: var(--surface-2);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.check-table__label {
+    color: var(--text-2);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.check-table__input {
+    min-width: 140px;
+    min-height: 22px;
+    padding: 1px 6px;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.check-table .lov-field,
+.check-table .ebs-edit,
+.check-table__shown {
+    border-color: var(--info-border);
+    background: var(--info-soft);
+    color: var(--text);
+}
+
+.check-table .ebs-edit {
+    min-width: 110px;
+}
+
+.check-table .ebs-edit:hover,
+.check-table .ebs-edit:focus {
+    border-color: var(--info);
+}
+
+.check-table .lov-field:hover:not(:disabled) {
+    border-color: var(--info);
+}
+
+.check-table .ebs-match {
+    border-color: var(--success-border);
+    border-left: 3px solid var(--success);
+    background: var(--success-soft);
+    color: var(--success);
+    font-weight: 600;
+}
+
+.check-table .ebs-mismatch {
+    border-color: var(--danger-border);
+    border-left: 3px solid var(--danger);
+    background: var(--danger-soft);
+    color: var(--danger);
+    font-weight: 600;
+}
+
+.check-table .ebs-match .icon {
+    color: var(--success);
+}
+
+.check-table .ebs-mismatch .icon {
+    color: var(--danger);
+}
+
+.check-table .lov-field.ebs-match:hover:not(:disabled) {
+    border-color: var(--success);
+}
+
+.check-table .lov-field.ebs-mismatch:hover:not(:disabled) {
+    border-color: var(--danger);
+}
+
+.check-table .ebs-edit.ebs-match:hover,
+.check-table .ebs-edit.ebs-match:focus {
+    border-color: var(--success);
+}
+
+.check-table .ebs-edit.ebs-mismatch:hover,
+.check-table .ebs-edit.ebs-mismatch:focus {
+    border-color: var(--danger);
+}
+
+.check-table .ebs-chosen {
+    border-color: var(--warning-border);
+    border-left: 3px solid var(--warning);
+    background: var(--warning-soft);
+    color: var(--warning);
+    font-weight: 600;
+}
+
+.check-table .ebs-chosen .icon {
+    color: var(--warning);
+}
+
+.check-table .lov-field.ebs-chosen:hover:not(:disabled) {
+    border-color: var(--warning);
+}
+
+.check-table__shown {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+}
+
+.check-table thead .check-table__ebs-head {
+    color: var(--info);
+}
+
+.check-table thead .check-table__head--red {
+    color: var(--danger);
+}
+
+.check-table__check {
+    min-width: 220px;
+}
+
+.check-table--header {
+    table-layout: fixed;
+}
+
+.check-table--header thead th:nth-child(1) { width: 18%; }
+.check-table--header thead th:nth-child(2) { width: 30%; }
+.check-table--header thead th:nth-child(3) { width: 30%; }
+.check-table--header thead th:nth-child(4) { width: 22%; }
+
+.check-table--header td,
+.check-table--header th {
+    overflow-wrap: anywhere;
+}
+
+.check-table--header .check-table__check {
+    min-width: 0;
+}
+
+.check-table--header .check-table__input {
+    min-width: 0;
+    width: 100%;
+}
+
+.check-table__reason {
+    display: inline-block;
+    margin-left: 6px;
+    color: var(--muted);
+    font-size: 11px;
+    vertical-align: middle;
+}
+
+/* ---------- LOV field ---------- */
+.lov-field {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.lov-field__value {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.lov-field__value--empty {
+    color: var(--muted);
+}
+
+.lov-field .icon {
+    flex: none;
+    color: var(--info);
+}
+
+/* ---------- Badges in the list ---------- */
+.matching-badge {
+    margin-left: 8px;
+}
+
+/* ---------- Lock ---------- */
+
+.matching-locked__actions {
+    display: flex;
+    gap: 8px;
+}
+
+/* ---------- LOV popup, as in Oracle Forms ---------- */
+.lov {
+    width: min(760px, calc(100vw - 32px));
+    max-height: calc(100vh - 48px);
+    min-width: 420px;
+    min-height: 280px;
+    resize: both;
+    overflow: hidden;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-lg);
+}
+
+.lov::backdrop {
+    background: rgba(15, 23, 42, 0.5);
+}
+
+.lov__box {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-sizing: border-box;
+    height: 100%;
+    max-height: calc(100vh - 50px);
+    padding: 16px;
+}
+
+.lov__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    cursor: move;
+    user-select: none;
+}
+
+.lov__head button {
+    cursor: pointer;
+}
+
+.lov__title {
+    font-size: 17px;
+}
+
+.lov__find {
+    flex: none;
+    max-width: none;
+}
+
+.lov__table-wrapper {
+    flex: 1 1 auto;
+    min-height: 160px;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+.lov__table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+
+.lov__table td {
+    padding: 8px 16px;
+    vertical-align: middle;
+}
+
+.lov__row {
+    cursor: pointer;
+}
+
+.lov__row:hover td {
+    background: var(--surface-2);
+}
+
+.lov__row.is-active td {
+    background: var(--primary-soft);
+    color: var(--text);
+    font-weight: 600;
+}
+
+.lov__empty {
+    padding: 16px;
+}
+
+.lov__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.lov__count {
+    flex: 1 1 200px;
+    font-size: 13px;
+}
+
+/* ---------- The EBS result above a sent invoice ---------- */
+#ebs-result {
+    margin-bottom: 10px;
+}
+
+/* ---------- Lines ---------- */
+.check-table--lines th,
+.check-table--lines td {
+    padding: 11px 12px;
+    white-space: nowrap;
+}
+
+.check-table--lines .lov-field {
+    min-width: 150px;
+}
+
+.check-table .check-table__num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Totals ---------- */
+.matching-totals {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 14px;
+    padding: 16px;
+}
+
+.matching-totals__item {
+    display: grid;
+    gap: 3px;
+    justify-items: start;
+    align-content: start;
+}
+
+/* ---------- The top bar and the block titles, small ---------- */
+.matching-head__text .text-muted {
+    font-size: 12px;
+}
+
+.matching-head .button {
+    min-height: 26px;
+    padding: 1px 10px;
+    font-size: 12px;
+    box-shadow: none;
+}
+
+.matching-head .button--icon {
+    width: 26px;
+    min-height: 26px;
+    padding: 0;
+}
+
+.app-main {
+    padding-top: 4px;
+}
+
+.matching-panels > .card > .card__header {
+    padding: 8px 14px;
+}
+
+.matching-panels > .card > .card__header .card__title {
+    font-size: 13px;
+}

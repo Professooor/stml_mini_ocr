@@ -22,7 +22,19 @@ os.environ["ORACLE_ENABLED"] = "false"          # a real environment variable wi
 from fastapi.testclient import TestClient  # noqa: E402
 
 import main  # noqa: E402
-from app.services import document_metadata_service, storage_service  # noqa: E402
+from app.services import document_metadata_service, login_service, storage_service  # noqa: E402
+
+
+# The user of every test. No real login: the tests never reach Oracle EBS.
+TEST_USER = {"username": "TEST USER",
+             "responsibility": {"name": "Payables", "org_code": "T05", "org_name": "STML05",
+                                "org_id": 114, "responsibility_id": 64185, "user_id": 6634}}
+
+
+@pytest.fixture(autouse=True)
+def logged_in(monkeypatch):
+    """Every test runs as TEST_USER."""
+    monkeypatch.setattr(login_service, "get_user", lambda token: TEST_USER)
 
 
 @pytest.fixture(scope="session")
@@ -65,8 +77,8 @@ def fake_ocr(document_id, pages):
     (document_dir / "ocr").mkdir(exist_ok=True)
     for number, lines in enumerate(pages, start=1):
         storage_service.write_json(document_dir / "ocr" / f"page_{number:04d}.json",
-                                   {"page": number, "dpi": 150, "seconds": 0.1, "lines": lines})
-    document_metadata_service.update_metadata(document_id, {"page_count": len(pages), "dpi": 150,
+                                   {"page": number, "dpi": 300, "seconds": 0.1, "lines": lines})
+    document_metadata_service.update_metadata(document_id, {"page_count": len(pages), "dpi": 300,
                                                             "status": "converted", "ocr_status": "done"})
 
 

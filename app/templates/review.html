@@ -8,7 +8,6 @@
 <link rel="stylesheet" href="{{ root_path }}/static/css/review.css?v={{ static_version }}">
 {% endblock %}
 
-{# One text or date field of the invoice form. #}
 {% macro field(key, label, kind, required=False, wide=False) %}
 <div class="field{% if wide %} field--wide{% endif %}" data-key="{{ key }}" data-kind="{{ kind }}">
     <label class="field__label" for="f-{{ key }}">{{ label }}{% if required %}<span class="field__required" aria-hidden="true"> *</span>{% endif %}</label>
@@ -25,7 +24,6 @@
 </div>
 {% endmacro %}
 
-{# One money field with the currency shown in front of the amount. #}
 {% macro money_field(key, label, required=False) %}
 <div class="field" data-key="{{ key }}" data-kind="amount">
     <label class="field__label" for="f-{{ key }}">{{ label }}{% if required %}<span class="field__required" aria-hidden="true"> *</span>{% endif %}</label>
@@ -44,7 +42,7 @@
 {% block content %}
 <div id="review-root" data-document-id="{{ document_id }}">
 
-    <!-- ================= Document list (no document selected) ================= -->
+    <!-- ========== Document list ========== -->
     <section id="document-list-section" hidden>
         <h1 class="visually-hidden">Processed documents</h1>
 
@@ -54,7 +52,7 @@
                     <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
                     <span class="visually-hidden">Search documents</span>
                     <input class="search-field__input" type="search" id="document-search"
-                           placeholder="Search by file name, reference no. or document ID" autocomplete="off">
+                           placeholder="Search by file name or document ID" autocomplete="off">
                 </label>
                 <span class="list-toolbar__count text-muted" id="document-count"></span>
             </div>
@@ -66,6 +64,7 @@
                     <thead>
                         <tr>
                             <th scope="col">Document</th>
+                            <th scope="col" class="doc-table__num">DPI</th>
                             <th scope="col">Uploaded</th>
                             <th scope="col" class="doc-table__num">Pages</th>
                             <th scope="col">OCR</th>
@@ -88,11 +87,10 @@
         </div>
     </section>
 
-    <!-- ================= Invoice review workspace ================= -->
+    <!-- ========== Invoice review workspace ========== -->
     <section class="workspace" id="document-review-section" hidden>
         <div class="workspace__split" id="workspace">
 
-            <!-- Left: the invoice pages -->
             <section class="viewer-pane" aria-label="Invoice pages">
                 <div class="viewer-pane__toolbar">
                     <a class="button button--ghost button--icon" href="{{ root_path }}/review"
@@ -134,7 +132,6 @@
                         </div>
                     </div>
                 </div>
-                <!-- Document summary and "Post all saved" -->
                 <div class="doc-bar" id="doc-bar" hidden>
                     <p class="doc-bar__counts" id="doc-bar-counts" aria-live="polite"></p>
                     <button type="button" class="button button--success button--sm" id="post-all" hidden>
@@ -159,11 +156,9 @@
                 <div class="viewer-pane__hint" id="viewer-hint" aria-live="polite"></div>
             </section>
 
-            <!-- Draggable divider -->
             <div class="splitter" id="splitter" role="separator" aria-orientation="vertical"
                  aria-label="Resize the invoice and the form" tabindex="0"></div>
 
-            <!-- Right: the data read from the invoice -->
             <aside class="form-pane" aria-label="Invoice data">
                 <header class="form-pane__header">
                     <div class="form-pane__title">
@@ -184,7 +179,6 @@
                                 aria-selected="true" aria-controls="panel-details">
                             <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg>Invoice details
                         </button>
-                        <!-- Hidden in the interface only; the OCR text panel and its data stay in place. -->
                         <button type="button" class="tabs__tab" role="tab" id="tab-ocr" hidden
                                 aria-selected="false" aria-controls="panel-ocr" tabindex="-1">
                             <svg class="icon" aria-hidden="true"><use href="#i-scan"></use></svg>OCR text
@@ -199,7 +193,6 @@
                 <div class="form-pane__scroll" id="form-scroll">
                     <div id="review-message" class="alert review-message" role="alert" hidden></div>
 
-                    <!-- OCR not finished banner -->
                     <div class="ocr-banner" id="ocr-banner" hidden>
                         <p class="ocr-banner__text" id="ocr-banner-text"></p>
                         <button type="button" class="button button--primary button--sm" id="run-ocr-button" hidden>
@@ -208,7 +201,6 @@
                     </div>
 
                     <div id="panel-details" role="tabpanel" aria-labelledby="tab-details">
-                        <!-- "Invoice 2 of 5 · Page 2" (one page = one invoice) -->
                         <div class="invoice-bar" id="invoice-bar" hidden>
                             <div class="invoice-bar__text">
                                 <span class="invoice-bar__title" id="invoice-bar-title"></span>
@@ -232,32 +224,21 @@
                                 {{ field("fbr_invoice_number", "FBR Invoice Number", "code") }}
                                 {{ field("po_number", "PO Number", "code") }}
                                 {{ field("gate_pass_number", "Gate Pass Number", "code") }}
-                                <div class="field" data-key="currency" data-kind="select">
-                                    <label class="field__label" for="f-currency">Currency</label>
-                                    <select class="form-input" id="f-currency" name="currency">
-                                        <option value="">Not set</option>
-                                        {% for code in ["USD", "EUR", "GBP", "PKR", "AED", "SAR", "INR", "CAD", "AUD", "JPY", "CNY", "CHF"] %}
-                                        <option value="{{ code }}">{{ code }}</option>
-                                        {% endfor %}
-                                    </select>
-                                    <p class="field__note" data-note></p>
-                                </div>
+                                {{ field("currency", "Currency", "code") }}
                             </div>
 
                             <h3 class="form-section">Amounts</h3>
                             <div class="form-grid form-grid--three">
                                 {{ money_field("subtotal", "Value excl. Tax") }}
-                                {{ money_field("discount", "Discount") }}
-                                {{ field("sales_tax_rate", "Sales Tax %", "percent") }}
                                 {{ money_field("tax", "Sales Tax") }}
-                                {{ money_field("further_tax", "Further Tax") }}
                                 {{ money_field("total_due", "Total incl. Tax", True) }}
+                                {{ field("sales_tax_rate", "Sales Tax %", "percent") }}
+                                {{ money_field("discount", "Discount") }}
+                                {{ money_field("further_tax", "Further Tax") }}
                                 {{ field("total_quantity", "Total Quantity", "quantity") }}
-                                {{ field("amount_in_words", "Amount in Words", "text", False, True) }}
                             </div>
                         </form>
 
-                        <!-- Line items -->
                         <section class="line-items" aria-labelledby="line-items-title">
                             <div class="line-items__header">
                                 <h2 class="line-items__title" id="line-items-title">Line items</h2>
@@ -271,6 +252,7 @@
                                                 <input type="checkbox" id="line-select-all" aria-label="Select all line items">
                                             </th>
                                             <th scope="col" class="line-table__serial">#</th>
+                                            <th scope="col" class="line-table__po">PO Number</th>
                                             <th scope="col" data-col="description">Description</th>
                                             <th scope="col" data-col="hs_code">HS Code</th>
                                             <th scope="col" data-col="uom">UOM</th>
@@ -316,7 +298,6 @@
                         </section>
                     </div>
 
-                    <!-- OCR text -->
                     <div id="panel-ocr" role="tabpanel" aria-labelledby="tab-ocr" hidden>
                         <div class="ocr-head">
                             <span id="ocr-status-badge"></span>
@@ -350,8 +331,8 @@
                         <button type="button" class="button" id="save-draft">Save as draft</button>
                         <button type="button" class="button button--primary" id="save-changes">Save changes</button>
                         <button type="button" class="button button--success" id="post-invoice" hidden
-                                title="Send this saved invoice to the database. It cannot be changed afterwards.">
-                            <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>Post to database
+                                title="Send this saved invoice to matching. It cannot be changed afterwards.">
+                            <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>Post to matching
                         </button>
                     </div>
                 </footer>

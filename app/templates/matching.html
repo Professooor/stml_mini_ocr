@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+
+{% block title %}Matching{% endblock %}
+{% block page_name %}matching{% endblock %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ root_path }}/static/css/review.css?v={{ static_version }}">
+<link rel="stylesheet" href="{{ root_path }}/static/css/matching.css?v={{ static_version }}">
+{% endblock %}
+
+{% block content %}
+<div id="matching-root" data-invoice-id="{{ invoice_id }}">
+
+    <div id="matching-message" role="alert" hidden></div>
+
+    <!-- ========== List of invoices ========== -->
+    <section id="matching-list" hidden>
+        <h1 class="visually-hidden">Invoices to match</h1>
+        <div class="card">
+            <div class="list-toolbar">
+                <label class="search-field">
+                    <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+                    <span class="visually-hidden">Search invoices</span>
+                    <input class="search-field__input" type="search" id="matching-search"
+                           placeholder="Search by invoice, supplier or PO" autocomplete="off">
+                </label>
+                <span class="list-toolbar__count text-muted" id="matching-count"></span>
+            </div>
+
+            <div class="table-wrapper">
+                <table class="doc-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Invoice</th>
+                            <th scope="col">Supplier</th>
+                            <th scope="col">PO</th>
+                            <th scope="col" class="doc-table__num">Total</th>
+                            <th scope="col"><span class="visually-hidden">Open</span></th>
+                        </tr>
+                    </thead>
+                    <tbody id="matching-rows"></tbody>
+                </table>
+            </div>
+
+            <div class="empty-state" id="matching-empty" hidden>
+                <span class="empty-state__icon"><svg class="icon" aria-hidden="true"><use href="#i-inbox"></use></svg></span>
+                <p class="empty-state__title">No invoices found</p>
+                <p>Change the search.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- ========== One invoice ========== -->
+    <section id="matching-invoice" hidden>
+        <div class="matching-head">
+            <a class="button button--ghost button--icon" href="{{ root_path }}/matching"
+               aria-label="Back to all invoices" title="All invoices">
+                <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg>
+            </a>
+            <div class="matching-head__text">
+                <h1 class="matching-head__title" id="invoice-title"></h1>
+                <p class="text-muted" id="invoice-meta"></p>
+            </div>
+            <button type="button" class="button button--sm button--primary" id="save-button">
+                <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>Save Matching
+            </button>
+            <button type="button" class="button button--sm button--success" id="transfer-button">
+                <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg><span id="transfer-text">Transfer to EBS</span>
+            </button>
+        </div>
+
+        <div id="ebs-result" role="status" hidden></div>
+
+        <div class="matching-panels">
+            <section class="card">
+                <div class="card__header">
+                    <h2 class="card__title"><svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg>Header</h2>
+                </div>
+                <div class="table-wrapper">
+                    <table class="check-table check-table--header">
+                        <thead>
+                            <tr>
+                                <th scope="col">Field</th>
+                                <th scope="col">Scan</th>
+                                <th scope="col" class="check-table__ebs-head">Oracle EBS</th>
+                                <th scope="col">Check</th>
+                            </tr>
+                        </thead>
+                        <tbody id="header-rows"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="card">
+                <div class="card__header">
+                    <h2 class="card__title"><svg class="icon" aria-hidden="true"><use href="#i-list"></use></svg>Lines</h2>
+                </div>
+                <div class="table-wrapper">
+                    <table class="check-table check-table--lines">
+                        <thead>
+                            <tr id="line-head"></tr>
+                        </thead>
+                        <tbody id="line-rows"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="card">
+                <div class="card__header">
+                    <h2 class="card__title"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>Totals</h2>
+                </div>
+                <div class="matching-totals" id="totals"></div>
+            </section>
+        </div>
+    </section>
+
+    <!-- ========== LOV popup, as in Oracle Forms ========== -->
+    <dialog class="lov" id="lov-dialog" aria-labelledby="lov-title">
+        <div class="lov__box">
+            <div class="lov__head">
+                <h2 class="lov__title" id="lov-title"></h2>
+                <button type="button" class="button button--ghost button--icon" id="lov-close" aria-label="Close">
+                    <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+                </button>
+            </div>
+            <label class="search-field lov__find">
+                <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+                <span class="visually-hidden">Find</span>
+                <input class="search-field__input" type="search" id="lov-find"
+                       placeholder="Find (% = any text)" autocomplete="off">
+            </label>
+            <div class="lov__table-wrapper">
+                <table class="check-table lov__table">
+                    <thead>
+                        <tr id="lov-head"></tr>
+                    </thead>
+                    <tbody id="lov-rows"></tbody>
+                </table>
+                <p class="lov__empty text-muted" id="lov-empty" hidden>Nothing found. Change the text in Find.</p>
+            </div>
+            <div class="lov__foot">
+                <span class="lov__count text-muted" id="lov-count" aria-live="polite"></span>
+                <button type="button" class="button button--ghost" id="lov-clear">Clear</button>
+                <button type="button" class="button" id="lov-cancel">Cancel</button>
+                <button type="button" class="button button--primary" id="lov-ok">OK</button>
+            </div>
+        </div>
+    </dialog>
+
+    <div class="empty-state" id="matching-locked" hidden>
+        <span class="empty-state__icon"><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg></span>
+        <p class="empty-state__title">This invoice is open by another user</p>
+        <p class="text-muted" id="matching-locked-text"></p>
+        <div class="matching-locked__actions">
+            <a class="button" href="{{ root_path }}/matching">All invoices</a>
+            <a class="button button--primary" href="">Try again</a>
+        </div>
+    </div>
+
+    <div class="empty-state" id="matching-missing" hidden>
+        <span class="empty-state__icon"><svg class="icon" aria-hidden="true"><use href="#i-inbox"></use></svg></span>
+        <p class="empty-state__title">Invoice not found</p>
+        <a class="button button--primary" href="{{ root_path }}/matching">All invoices</a>
+    </div>
+</div>
+{% endblock %}
+
+{% block page_js %}
+<script src="{{ root_path }}/static/js/matching.js?v={{ static_version }}"></script>
+{% endblock %}

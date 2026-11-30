@@ -1,7 +1,8 @@
-"""Read text from a picture with PaddleOCR. The model is loaded only once."""
 import os
 import threading
 import time
+
+from PIL import Image
 
 from app import config
 from app.errors import ServiceError
@@ -34,13 +35,53 @@ def get_engine():
 
 
 def read_image(image_path):
-    """Return a list of lines: [{"text": ..., "score": ..., "box": [x1, y1, x2, y2]}, ...]"""
     lines = []
     for result in get_engine().predict(str(image_path)):
         data = result.json["res"]
         for text, score, box in zip(data["rec_texts"], data["rec_scores"], data["rec_boxes"]):
             lines.append({"text": text, "score": round(score, 4), "box": box})
     return lines
+
+
+def read_page(image_path):
+    lines = read_image(image_path)
+    if not is_sideways(lines):
+        return lines
+
+    best_lines, best_picture = None, None
+    turned_path = image_path.with_name(image_path.stem + "_turned.png")
+    for angle in (90, 270):
+        with Image.open(image_path) as picture:
+            turned = picture.rotate(angle, expand=True)
+        turned.save(turned_path)
+        turned_lines = read_image(turned_path)
+        turned_path.unlink()
+        if best_lines is None or average_score(turned_lines) > average_score(best_lines):
+            best_lines, best_picture = turned_lines, turned
+    best_picture.save(image_path)
+    return best_lines
+
+
+def is_sideways(lines):
+    standing = 0
+    counted = 0
+    for line in lines:
+        if len(line["text"]) <= 3:
+            continue
+        x1, y1, x2, y2 = line["box"]
+        counted += 1
+        if y2 - y1 > x2 - x1:
+            standing += 1
+    return counted > 0 and standing * 2 > counted
+
+
+def average_score(lines):
+    if not lines:
+        return 0
+    total = 0
+    for line in lines:
+        total += line["score"]
+    return total / len(lines)
 
 
 def ocr_result_path(document_id, page_number):
@@ -58,11 +99,11 @@ def ocr_document(document_id):
 
     for page_number in range(1, page_count + 1):
         if ocr_result_path(document_id, page_number).exists():
-            continue  # skip pages that already have OCR results
+            continue
         image_path = document_dir / "pages" / f"page_{page_number:04d}.png"
         started = time.time()
 
-        lines = read_image(image_path)
+        lines = read_page(image_path)
 
         storage_service.write_json(ocr_result_path(document_id, page_number), {
             "page": page_number,

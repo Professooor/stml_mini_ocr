@@ -1,199 +1,214 @@
-"""Read an invoice page from its OCR text, with simple rules.
-
-How to read this file (top to bottom):
-    1. The fields of the form          what we want to fill in
-    2. The labels                      the words printed before each value ("Invoice No", "NTN" ...)
-    3. extract_fields()                the header fields of one page, one line per field
-    4. Find a value by its label       look for the label, then take the value next to it
-    5. Where is the value?             on the label's line, to its right, or below it
-    6. Clean a value                   keep '0545475-1', drop 'DATED: 22/07/2026' ...
-    7. Line items                      the rows of the items table
-    8. Small text helpers              has_digit(), find_numbers() ...
-
-Every OCR line looks like {"text": "Invoice #: 261", "score": 0.98, "box": [x1, y1, x2, y2]}
-(box = left, top, right, bottom of the text on the page image).
-"""
 from datetime import datetime
 
 from app import config
 
 
-# =====================================================================================
-# 1. The fields of the form, in the form's order
-#    HEADER_FIELDS -> one row in XXDA_INVOICE_HEADERS, LINE_FIELDS -> one row per line in XXDA_INVOICE_LINES
-# =====================================================================================
+# ---------- 1. The fields of the form, in the form's order ----------
 
 HEADER_FIELDS = (
-    # Supplier
-    "vendor_name",            # Supplier Name *
-    "supplier_ntn",           # Supplier NTN
-    "supplier_strn",          # Supplier STRN / GST No.
-    "supplier_address",       # Supplier Address
-    # Invoice
-    "invoice_number",         # Invoice Number *
-    "invoice_date",           # Invoice Date *
-    "fbr_invoice_number",     # FBR Invoice Number
-    "po_number",              # PO Number
-    "gate_pass_number",       # Gate Pass Number
-    "currency",               # Currency
-    # Amounts
-    "subtotal",               # Value excl. Tax
-    "discount",               # Discount
-    "sales_tax_rate",         # Sales Tax %
-    "tax",                    # Sales Tax
-    "further_tax",            # Further Tax
-    "total_due",              # Total incl. Tax *
-    "total_quantity",         # Total Quantity
-    "amount_in_words",        # Amount in Words
+    "vendor_name",
+    "supplier_ntn",
+    "supplier_strn",
+    "supplier_address",
+    "invoice_number",
+    "invoice_date",
+    "fbr_invoice_number",
+    "po_number",
+    "gate_pass_number",
+    "currency",
+    "subtotal",
+    "tax",
+    "total_due",
+    "sales_tax_rate",
+    "discount",
+    "further_tax",
+    "total_quantity",
 )
 
 LINE_FIELDS = (
-    "description",            # Description
-    "hs_code",                # HS Code
-    "uom",                    # UOM
-    "quantity",               # Quantity
-    "rate",                   # Rate
-    "amount",                 # Value excl. Tax
-    "tax_rate",               # Tax %
-    "sales_tax",              # Sales Tax
-    "amount_incl_tax",        # Value incl. Tax
+    "description",
+    "hs_code",
+    "uom",
+    "quantity",
+    "rate",
+    "amount",
+    "tax_rate",
+    "sales_tax",
+    "amount_incl_tax",
 )
 
 
-# =====================================================================================
-# 2. The labels printed before each value, in the form's order (small letters).
-#    A longer label comes before a shorter one that starts the same way ("dated" before "date").
-# =====================================================================================
+# ---------- 2. The labels printed before each value, in the form's order ----------
 
-# Supplier. Most bills print the name without a label: then find_vendor_line() takes the first clear line.
 VENDOR_NAME_LABELS = ["supplier's name", "supplier name", "suppliers name", "seller's name", "seller name",
                       "vendor name"]
-# Some bills print a "Supplier's Details" block (next to "Customer's Details"):
-# its 1st line is "Name: ...", its 2nd line "Address: ..." (OCR often misreads those two words).
 SUPPLIER_BLOCK_LABELS = ["supplier's details", "supplier details", "supplier info", "seller's details",
-                         "seller details", "seller info"]
-# Our own NTN / STRN (BUYER_TAX_NUMBERS in .env) is skipped, so the buyer's numbers never land here.
-SUPPLIER_NTN_LABELS = ["ntn", "n.t.n", "cnic/ntn", "strn: ntn", "strn:ntn", "national tax no"]
-SUPPLIER_STRN_LABELS = ["sales tax registration", "sales tax reg", "sales taxreg", "sale: tax reg", "sales tax no",
+                         "seller details", "seller info", "seller's particulars", "seller particulars",
+                         "supplier's particulars", "supplier particulars"]
+SUPPLIER_NTN_LABELS = ["ntn number", "ntn", "n.t.n", "cnic/ntn", "strn: ntn", "strn:ntn", "national tax"]
+SUPPLIER_STRN_LABELS = ["sales tax registration", "sales tax reg", "sales taxreg", "salestax reg", "salestaxreg",
+                        "sale: tax reg", "sales tax no", "s.tax.reg no", "s.tax reg no", "s.tax no", "registration no",
                         "sales tax #", "st registration", "st reg", "s/t reg", "s.t.r.n", "strn", "stn", "gst",
-                        "cst:"]                                          # OCR of "GST:"
+                        "cst:"]
 
-# Invoice
 INVOICE_NUMBER_LABELS = ["invoice number", "invoice no", "invoice #", "invoice#", "invoice:", "inv no", "inv. no", "inv.#",
+                         "stinv no",
                          "inv #", "inv#", "st inv no", "gst inv", "c inv", "bill no", "bill #",
-                         "involce no", "invaice no", "invaice #", "imvoice #"]        # OCR misreads at low DPI
+                         "involce no", "invaice no", "invaice #", "imvoice #"]
+REFERENCE_NUMBER_LABELS = ["ref no", "ref. no", "ref #"]
 INVOICE_DATE_LABELS = ["invoice date", "involce date", "inveice date", "invaice date", "dated", "date"]
 FBR_INVOICE_NUMBER_LABELS = ["fbr invoice #", "fbr invoice no", "fbr invoice", "fbrinvoice", "fbr lnvoice", "fbr inv",
                              "fbr #", "fbr no", "fer inv", "feir inv", "ferinv", "pral invoice #", "irn",
-                             "digital invoice", "digita! invoice"]
+                             "digital invoice", "digita! invoice", "pral invoice number", "pralinvoice number"]
 PO_NUMBER_LABELS = ["purchase order", "po number", "p.o. no", "p.o no", "po. no", "po no", "p o no", "p.o. #",
-                    "p.o #", "p.o.#", "po #", "po#", "po.#", "po ref", "p/o", "party po", "customer po", "po-"]
+                    "p.o #", "p.o.#", "po #", "po#", "po.#", "po ref", "p/o", "party po", "customer po", "po-",
+                    "contract #", "contract no"]
 GATE_PASS_NUMBER_LABELS = ["gate pass", "gatepass"]
 
-# Amounts (totals sit at the bottom of the page, in the rightmost column).
-# A value with a % sign is a rate, never an amount.
 SUBTOTAL_LABELS = ["total value excl", "total (excl", "total excl", "value excluding", "value excl", "amount excl",
                    "amount exclusive", "value before tax", "goods value", "sub total", "subtotal", "gross sale",
-                   "gross total"]
-DISCOUNT_LABELS = ["discount", "total discount", "invoice discount"]
-SALES_TAX_RATE_LABELS = ["sales tax @", "add s. tax", "gst @", "gst (", "sales tax (", "s.tax @", "sales tax rate",
-                         "st rate", "sales tax :", "sales tax:", "sale tax", "@"]
-TAX_LABELS = ["st amount", "sales tax amount", "total sales tax", "total gst", "value of sales tax", "add s. tax",
-              "sales tax @", "sales tax :", "sales tax:", "sales tax (", "gst (", "s.tax @",
-              "gst:", "gst :"]           # "GST: 17,712.00" (a registration no. "GST: 03-00-4151-741-19" is skipped)
-FURTHER_TAX_LABELS = ["further tax", "futher tax", "further s.tax", "fur.tax", "fur. tax", "extra tax",
-                      "additional tax"]
+                   "gross total", "net total"]
+TAX_LABELS = ["st amount", "st amoust", "sales tax amount", "tax amount", "total sales tax", "total gst", "value of sales tax", "add s. tax",
+              "sales tax @", "sales tax@", "sales tax :", "sales tax:", "sales tax (", "gst (", "s.tax @",
+              "gst:", "gst :"]
 TOTAL_DUE_LABELS = ["grand total", "amount due", "net tax inclusive value", "net invoice value", "invoice total",
                     "invocie total", "total inc. tax", "total inc.tax", "total (incl", "value tax inclusive",
-                    "value including", "total amount", "amount payable", "net payable", "** total", "total:", "total"]
+                    "value including", "total amount", "amount payable", "net payable", "g.total", "** total", "total:",
+                    "total"]
+SALES_TAX_RATE_LABELS = ["sales tax @", "add s. tax", "gst @", "gst (", "sales tax (", "s.tax @", "sales tax rate",
+                         "st rate", "sales tax :", "sales tax:", "sale tax", "@"]
+DISCOUNT_LABELS = ["discount", "total discount", "invoice discount"]
+FURTHER_TAX_LABELS = ["further tax", "futher tax", "further s.tax", "fur.tax", "fur. tax", "extra tax",
+                      "additional tax"]
 TOTAL_QUANTITY_LABELS = ["total sold quantity", "total quantity", "total qty"]
-AMOUNT_IN_WORDS_LABELS = ["amount in words", "amo unt in words", "total in words", "tctal in words", "in words",
-                          "rupees"]
 
-# A line that starts with one of these labels is a label line ('Date: 06-07-2026'), not the supplier's name.
 ALL_LABELS = [SUPPLIER_NTN_LABELS, SUPPLIER_STRN_LABELS, INVOICE_NUMBER_LABELS, INVOICE_DATE_LABELS,
               FBR_INVOICE_NUMBER_LABELS, PO_NUMBER_LABELS, GATE_PASS_NUMBER_LABELS]
 
-# Words printed in big letters at the top of a bill that are not the supplier's name.
 NOT_A_NAME = ("invoice", "tax", "sales", "digital", "copy", "challan", "duplicate", "original", "system", "customer")
-# A "name" that starts like this is really the next label.
+BUYER_WORDS = ["buyer", "customer", "purchaser", "bill to", "ship to"]
 NEXT_LABEL_WORDS = ["buyer", "buver", "customer", "address", "ntn", "strn"]
 
-# Date shapes seen on real invoices. Day comes before month (Pakistan style).
-# The month-first American shape is last, so it is used only when nothing else fits.
 DATE_FORMATS = [
-    "%d/%m/%Y",               # 13/07/2026
-    "%d-%m-%Y",               # 10-07-2026
-    "%d-%b-%y",               # 31-Jul-26
-    "%d-%b-%Y",               # 24-Jun-2026
-    "%d-%B-%Y",               # 29-July-2026
-    "%B %d, %Y",              # July 08, 2026
-    "%B %d. %Y",              # July 25. 2026 (OCR read the comma as a dot)
-    "%m/%d/%Y %I:%M:%S %p",   # 6/20/2026 12:00:00 AM
+    "%d/%m/%Y",
+    "%d-%m-%Y",
+    "%d-%m-%y",
+    "%d/%b/%Y",
+    "%d-%b-%y",
+    "%d-%b-%Y",
+    "%d-%B-%Y",
+    "%B %d, %Y",
+    "%B %d. %Y",
+    "%m/%d/%Y %I:%M:%S %p",
 ]
 
 
-# =====================================================================================
-# 3. The header fields of one page, in the form's order
-# =====================================================================================
+# ---------- 3. The header fields of one page, in the form's order ----------
+
 
 def extract_fields(lines):
-    """Return every field of the form; a field that was not found is None."""
     fields = {}
 
     # ---------- Supplier ----------
     fields["vendor_name"] = find_supplier_name(lines)
-    fields["supplier_ntn"] = find_checked(lines, SUPPLIER_NTN_LABELS, normalize_ntn)
-    fields["supplier_strn"] = find_checked(lines, SUPPLIER_STRN_LABELS, normalize_strn)
+    fields["supplier_ntn"] = find_checked(lines, SUPPLIER_NTN_LABELS, normalize_ntn) \
+        or find_after_comma(lines, SUPPLIER_NTN_LABELS, normalize_ntn)
+    fields["supplier_strn"] = find_checked(lines, SUPPLIER_STRN_LABELS, normalize_strn) \
+        or find_after_comma(lines, SUPPLIER_STRN_LABELS, normalize_strn)
     fields["supplier_address"] = find_supplier_address(lines)
 
     # ---------- Invoice ----------
-    fields["invoice_number"] = find_checked(lines, INVOICE_NUMBER_LABELS, normalize_code)
+    fields["invoice_number"] = find_checked(lines, INVOICE_NUMBER_LABELS, normalize_invoice_number) \
+        or find_checked(lines, REFERENCE_NUMBER_LABELS, normalize_invoice_number) \
+        or find_inv_word(lines) \
+        or find_next_to_word_invoice(lines)
     fields["invoice_date"] = find_checked(lines, INVOICE_DATE_LABELS, normalize_date)
-    fields["fbr_invoice_number"] = find_checked(lines, FBR_INVOICE_NUMBER_LABELS, normalize_code)
+    fields["fbr_invoice_number"] = find_checked(lines, FBR_INVOICE_NUMBER_LABELS, normalize_code) \
+        or find_fbr_number_anywhere(lines)
     fields["po_number"] = find_checked(lines, PO_NUMBER_LABELS, normalize_po)
     fields["gate_pass_number"] = find_checked(lines, GATE_PASS_NUMBER_LABELS, normalize_code)
     fields["currency"] = find_currency(lines)
 
     # ---------- Amounts ----------
     fields["subtotal"] = find_amount(lines, SUBTOTAL_LABELS)
-    fields["discount"] = find_amount(lines, DISCOUNT_LABELS)
-    fields["sales_tax_rate"] = find_checked(lines, SALES_TAX_RATE_LABELS, normalize_rate)
-    fields["tax"] = find_amount(lines, TAX_LABELS)
-    fields["further_tax"] = find_amount(lines, FURTHER_TAX_LABELS)
+    fields["tax"] = find_amount(lines, TAX_LABELS) or find_tax_after_rate(lines)
     fields["total_due"] = find_amount(lines, TOTAL_DUE_LABELS)
+    fields["sales_tax_rate"] = find_checked(lines, SALES_TAX_RATE_LABELS, normalize_rate)
+    fields["discount"] = find_amount(lines, DISCOUNT_LABELS)
+    fields["further_tax"] = find_amount(lines, FURTHER_TAX_LABELS)
     fields["total_quantity"] = find_checked(lines, TOTAL_QUANTITY_LABELS, normalize_amount)
-    fields["amount_in_words"] = find_checked(lines, AMOUNT_IN_WORDS_LABELS, normalize_words)
-    if not fields["amount_in_words"]:
-        fields["amount_in_words"] = find_words_line(lines)
     if not fields["subtotal"]:
-        fields["subtotal"] = find_amount_next_to_word(lines, "amount")    # a line saying only "AMOUNT  131500"
+        fields["subtotal"] = find_amount_next_to_word(lines, "amount")
 
-    # Many bills print these amounts only in the "TOTAL" row of the items table (no "Value excl. Tax"
-    # label at the top). That row is part of the bill's header data, so an empty amount is taken from it.
     totals = extract_totals_row(lines)
     pairs = [
-        ("subtotal", "amount"),                # Value excl. Tax  <- TOTAL row, Value excl. Tax column
-        ("tax", "sales_tax"),                  # Sales Tax        <- TOTAL row, Sales Tax column
-        ("total_due", "amount_incl_tax"),      # Total incl. Tax  <- TOTAL row, Value incl. Tax column
-        ("total_quantity", "quantity"),        # Total Quantity   <- TOTAL row, Quantity column
+        ("subtotal", "amount"),
+        ("tax", "sales_tax"),
+        ("total_due", "amount_incl_tax"),
+        ("total_quantity", "quantity"),
     ]
     for field, column in pairs:
         if not fields[field] and totals.get(column):
             fields[field] = totals[column]
+
+    if not fields["subtotal"] and fields["tax"] and fields["total_due"]:
+        total_line_amount = find_amount(lines, ["total:", "total :"])
+        if total_line_amount and abs(to_number(total_line_amount) + to_number(fields["tax"])
+                                     - to_number(fields["total_due"])) <= 1:
+            fields["subtotal"] = total_line_amount
+
+    if not amounts_add_up(fields):
+        found = find_total_row(lines)
+        if found:
+            total_line, amount, sales_tax, amount_incl_tax = found
+            new_fields = dict(fields)
+            new_fields["subtotal"], new_fields["tax"], new_fields["total_due"] = amount, sales_tax, amount_incl_tax
+            if amounts_add_up(new_fields):
+                fields = new_fields
+
+    subtotal, tax = to_number(fields["subtotal"]), to_number(fields["tax"])
+    if not fields["sales_tax_rate"] and subtotal and tax:
+        fields["sales_tax_rate"] = whole_percent(tax, subtotal) or None
     return fields
 
 
-# =====================================================================================
-# 4. Find a value by its label
-# =====================================================================================
+def amounts_add_up(fields):
+    subtotal, tax, total = to_number(fields["subtotal"]), to_number(fields["tax"]), to_number(fields["total_due"])
+    if tax is None:
+        tax = 0
+    if subtotal is None or total is None or tax >= subtotal:
+        return False
+    further_tax = to_number(fields["further_tax"]) or 0
+    discount = to_number(fields["discount"]) or 0
+    return abs(subtotal + tax + further_tax - discount - total) <= 1
+
+
+def find_total_row(lines):
+    for line in lines:
+        words = split_words(line["text"].lower())
+        if not words or len(words) > 3:
+            continue
+        if words[0] != "total" and not looks_like(words[0], "total"):
+            continue
+        right = sorted(lines_to_the_right(lines, line), key=lambda other: other["box"][0])
+        amounts = []
+        for other in right:
+            if "%" in other["text"]:
+                continue
+            amount = normalize_amount(other["text"])
+            if to_number(amount):
+                amounts.append(amount)
+        for position in range(len(amounts) - 2):
+            a, b, c = amounts[position], amounts[position + 1], amounts[position + 2]
+            if to_number(a) > to_number(b) and abs(to_number(a) + to_number(b) - to_number(c)) <= 1:
+                return line, "%.2f" % to_number(a), "%.2f" % to_number(b), "%.2f" % to_number(c)
+    return None
+
+
+# ---------- 4. Find a value by its label ----------
+
 
 def find_checked(lines, labels, clean):
-    """Look on the label's line, to its right and below it; return the first value that clean() accepts.
-
-    One OCR line can hold two labels with '|' between them ('NTN:3799596|STRN:2400379959616'),
-    so every piece of the line is checked on its own.
-    """
     for line in lines:
         for piece in line["text"].split("|"):
             piece = piece.strip()
@@ -201,18 +216,18 @@ def find_checked(lines, labels, clean):
                 label = label.lower()
                 if not piece.lower().startswith(label):
                     continue
-                candidates = [
-                    value_after_label(piece, label),
-                    value_to_the_right(lines, line),
-                    value_below(lines, line),
-                ]
+                candidates = [value_after_label(piece, label)]
+                right = []
+                for other in lines_to_the_right(lines, line):
+                    if other["text"].strip(" :#"):
+                        right.append(other["text"])
+                candidates += right[:2]
+                candidates.append(value_below(lines, line))
                 for candidate in candidates:
                     value = clean(candidate)
                     if value:
                         return value
 
-    # Nothing found: OCR sometimes joins a label to the text before it
-    # ('149-Cotton Exchange Building Karachi Invoice #' with '3162-23' to its right).
     for line in lines:
         for label in labels:
             if line["text"].lower().strip().endswith(label.lower()):
@@ -222,8 +237,34 @@ def find_checked(lines, labels, clean):
     return None
 
 
+def find_tax_after_rate(lines):
+    for line in lines:
+        text = line["text"].lower().strip()
+        percent = text.find("%")
+        if percent <= 0 or not text[:percent].replace(".", "").strip().isdecimal():
+            continue
+        rest = text[percent + 1:].strip()
+        if starts_with_any(rest, ["gst", "g.s.t", "sales tax", "s.tax"]):
+            amount = normalize_amount(value_far_right(lines, line))
+            if amount:
+                return amount
+    return None
+
+
+def find_after_comma(lines, labels, clean):
+    for line in lines:
+        pieces = line["text"].split(",")
+        for piece in pieces[1:]:
+            piece = piece.strip()
+            for label in labels:
+                if piece.lower().startswith(label):
+                    value = clean(value_after_label(piece, label))
+                    if value:
+                        return value
+    return None
+
+
 def find_amount(lines, labels):
-    """Money field: label by label, from the bottom of the page up; the rightmost number wins."""
     for label in labels:
         label = label.lower()
         for line in reversed(lines):
@@ -234,22 +275,70 @@ def find_amount(lines, labels):
                 value_after_label(line["text"], label),
                 value_below(lines, line),
             ]
-            for candidate in candidates:
-                if candidate and "%" in candidate:     # '18 %' is the rate, not the amount
-                    continue
-                if candidate and is_registration_number(candidate):
-                    continue                           # '03-00-4151-741-19' is a tax number, not an amount
-                amount = normalize_amount(candidate)
-                if amount:
-                    return amount
+            amount = first_amount(candidates)
+            if amount:
+                return amount
+
+    for label in labels:
+        label = label.lower()
+        for line in reversed(lines):
+            rest = text_after_misread_label(line["text"], label)
+            if rest is None:
+                continue
+            if not only_amount_left(rest):
+                continue
+            amount = first_amount([value_far_right(lines, line), rest])
+            if amount:
+                return amount
     return None
 
 
-def find_amount_next_to_word(lines, word):
-    """From the bottom up: a line that says only this word ('AMOUNT'), with the amount right of it on the same row.
+def first_amount(candidates):
+    for candidate in candidates:
+        if candidate and "%" in candidate:
+            continue
+        if candidate and is_registration_number(candidate):
+            continue
+        amount = normalize_amount(candidate)
+        if amount:
+            return amount
+    return None
 
-    Only the same row: below the "AMOUNT" heading of the items table is the first item, not a total.
-    """
+
+MORE_LABEL_WORDS = ["excl", "exclusive", "excluding", "incl", "inclusive", "including", "tax", "value"]
+
+
+def only_amount_left(text):
+    for word in split_words(text.lower()):
+        if word in MORE_LABEL_WORDS:
+            return False
+    return True
+
+
+def text_after_misread_label(text, label):
+    label_words = split_words(label)
+    if len(label_words) < 2 or " ".join(label_words) != label:
+        return None
+    words = split_words(text.lower())
+    if len(words) < len(label_words):
+        return None
+    misread = 0
+    for word, target in zip(words, label_words):
+        if word == target:
+            continue
+        if len(target) <= 2 or not looks_like(word, target):
+            return None
+        misread += 1
+    if misread == 0:
+        return None
+    position = 0
+    lower = text.lower()
+    for word in words[:len(label_words)]:
+        position = lower.find(word, position) + len(word)
+    return text[position:].strip(" :#.") or None
+
+
+def find_amount_next_to_word(lines, word):
     for line in reversed(lines):
         if line["text"].lower().strip(" :") == word:
             value = value_far_right(lines, line)
@@ -261,7 +350,6 @@ def find_amount_next_to_word(lines, word):
 
 
 def find_supplier_name(lines):
-    """1. a label such as "Supplier's Name"   2. the "Supplier's Details" block   3. the first clear line."""
     name = find_checked(lines, VENDOR_NAME_LABELS, normalize_name)
     if name:
         return name
@@ -270,25 +358,125 @@ def find_supplier_name(lines):
         return name
     vendor_line = find_vendor_line(lines)
     if vendor_line:
+        under = value_below(lines, vendor_line)
+        if under and is_name_continuation(under):
+            if under.lower().startswith(vendor_line["text"].lower()):
+                return under
+            return vendor_line["text"] + " " + under
         return vendor_line["text"]
     return None
 
 
 def find_supplier_address(lines):
-    """1. the 2nd line of the "Supplier's Details" block   2. the line under the supplier's name."""
-    address = normalize_address(block_value(find_supplier_block(lines), 1))
+    block = find_supplier_block(lines)
+    address = normalize_address(block_address(block)) \
+        or address_on_supplier_side(lines, find_supplier_name(lines)) \
+        or normalize_address(block_value(block, 1))
     if address:
         return address
     vendor_line = find_vendor_line(lines)
     if vendor_line:
-        return normalize_address(value_below(lines, vendor_line))
+        under = value_below(lines, vendor_line)
+        if under and is_name_continuation(under):
+            for line in lines:
+                if line["text"] == under:
+                    return first_address_line_below(lines, line)
+            return None
+        return normalize_address(under)
     return None
 
 
-def find_vendor_line(lines):
-    """The first clear line at the top that is not a heading like 'SALES TAX INVOICE'
-    and not a label line like 'Date: 06-07-2026' or 'ST INV NO: ATPL-...'."""
+COMPANY_WORDS = ["corporation", "limited", "ltd", "pvt", "private", "company", "industries", "enterprises"]
+
+
+def is_name_continuation(text):
+    if has_digit(text):
+        return False
+    for word in split_words(text.lower()):
+        if word in COMPANY_WORDS:
+            return True
+    return False
+
+
+def first_address_line_below(lines, name_line):
+    below = []
     for line in lines:
+        if top_y(line) > top_y(name_line):
+            below.append(line)
+    below.sort(key=top_y)
+    page_right = 0
+    for line in lines:
+        page_right = max(page_right, line["box"][2])
+    for line in below[:6]:
+        text = line["text"]
+        if ":" in text or "@" in text or not has_digit(text) or not normalize_address(text):
+            continue
+        if count_letters(text) < 6:
+            continue
+        overlaps_name = line["box"][0] < name_line["box"][2] and line["box"][2] > name_line["box"][0]
+        starts_left_half = line["box"][0] < page_right / 2
+        if not overlaps_name and not starts_left_half:
+            continue
+        height = line["box"][3] - line["box"][1]
+        for other in below:
+            starts_same = abs(left_x(other) - left_x(line)) <= 15
+            just_under = 0 < top_y(other) - top_y(line) <= 1.5 * height
+            if starts_same and just_under and ":" not in other["text"] and "@" not in other["text"]:
+                text += " " + other["text"]
+                break
+        return normalize_address(text)
+    return None
+
+
+def address_on_supplier_side(lines, name):
+    name_line = None
+    for line in lines:
+        if name and line["text"].strip() == name:
+            name_line = line
+            break
+    if name_line is None:
+        return None
+
+    for line in sorted(lines, key=top_y):
+        if top_y(line) <= top_y(name_line):
+            continue
+        if line["box"][0] < name_line["box"][2] and is_buyer_line(line["text"]):
+            return None
+        words = split_words(line["text"].lower())
+        is_label = bool(words) and (words[0] == "address" or looks_like(words[0], "address"))
+        line_height = line["box"][3] - line["box"][1]
+        close_under_name = top_y(line) - top_y(name_line) <= 6 * line_height
+        on_supplier_side = line["box"][0] < name_line["box"][2]
+        if not (is_label and close_under_name and on_supplier_side):
+            continue
+        name_height = line_height
+        if ":" in line["text"] and line["text"].split(":", 1)[1].strip():
+            return normalize_address(line["text"].split(":", 1)[1].strip())
+        right = lines_to_the_right(lines, line)
+        if not right:
+            return None
+        first = right[0]
+        address = first["text"]
+        for other in lines:
+            starts_same = abs(left_x(other) - left_x(first)) <= 15
+            just_under = 0 < top_y(other) - top_y(first) <= 2 * name_height
+            if starts_same and just_under:
+                address += " " + other["text"]
+                break
+        return normalize_address(address)
+    return None
+
+
+def is_buyer_line(text):
+    text = text.lower()
+    for word in BUYER_WORDS:
+        if word in text:
+            return True
+    return False
+
+
+def find_vendor_line(lines):
+    for line in sorted(lines, key=top_y):
         has_long_word = False
         for word in split_words(line["text"].lower()):
             if len(word) >= 4 and word.isalpha():
@@ -299,8 +487,6 @@ def find_vendor_line(lines):
 
 
 def find_supplier_block(lines):
-    """The lines below a 'Supplier's Details' heading, in the same column (the customer's block is beside it),
-    from top to bottom. "SUPPLIER'S NAME & ADDRESS" counts too, also when OCR misreads it ("SUPPUER'S ...")."""
     for line in lines:
         text = line["text"].lower().strip()
         is_block_heading = starts_with_any(text, SUPPLIER_BLOCK_LABELS) or (text.startswith("sup") and "address" in text)
@@ -318,8 +504,15 @@ def find_supplier_block(lines):
     return []
 
 
+def block_address(block):
+    for line in block[:3]:
+        words = split_words(line["text"].lower())
+        if words and (words[0] == "address" or looks_like(words[0], "address")) and ":" in line["text"]:
+            return line["text"].split(":", 1)[1].strip()
+    return None
+
+
 def block_value(block, position):
-    """'Acdress: D-123/B, SITE' -> 'D-123/B, SITE': the line at that position of the block, without its label."""
     if position >= len(block):
         return None
     text = block[position]["text"]
@@ -329,7 +522,6 @@ def block_value(block, position):
 
 
 def is_label_line(text):
-    """True when the line starts with one of the labels above, followed by ':' '#' or a value ('Date: 06-07-2026')."""
     text = text.lower().strip()
     for labels in ALL_LABELS:
         for label in labels:
@@ -340,7 +532,6 @@ def is_label_line(text):
 
 
 def is_heading(text):
-    """True for big title words such as 'SALES TAX INVOICE' or 'DIGITAL'."""
     text = text.lower()
     for word in NOT_A_NAME:
         if word in text:
@@ -348,18 +539,7 @@ def is_heading(text):
     return False
 
 
-def find_words_line(lines):
-    """No 'Amount in words' label: a line such as 'FIFTY-THREE THOUSAND ONE HUNDRED ONLY'."""
-    for line in lines:
-        text = line["text"].lower()
-        has_amount_word = "thousand" in text or "hundred" in text or "lakh" in text
-        if has_amount_word and text.rstrip(" .").endswith("only"):
-            return normalize_words(line["text"])
-    return None
-
-
 def find_currency(lines):
-    """PKR, unless the bill mentions US dollars."""
     for line in lines:
         text = line["text"].lower()
         if "usd" in text or "$" in text:
@@ -367,12 +547,10 @@ def find_currency(lines):
     return "PKR"
 
 
-# =====================================================================================
-# 5. Where is the value? (on the label's line, to its right, or below it)
-# =====================================================================================
+# ---------- 5. Where is the value? ----------
+
 
 def value_after_label(text, label):
-    """'Invoice #: 261' with label 'invoice #' -> '261'. None when nothing comes after the label."""
     if not text.lower().startswith(label):
         return None
     value = text[len(label):].strip(" :#.")
@@ -380,11 +558,6 @@ def value_after_label(text, label):
 
 
 def lines_to_the_right(lines, label_line):
-    """The lines on the label's row to the right of the label, from left to right.
-
-    OCR boxes can overlap a little ('Invoice #' ends at x=200, '335' starts at x=195),
-    so a line counts when it starts after the label's middle.
-    """
     found = []
     for line in lines:
         if line is label_line:
@@ -396,23 +569,25 @@ def lines_to_the_right(lines, label_line):
 
 
 def value_to_the_right(lines, label_line):
-    """The text of the nearest line to the right of the label, on the same row."""
-    found = lines_to_the_right(lines, label_line)
-    if not found:
-        return None
-    return found[0]["text"]
+    for line in lines_to_the_right(lines, label_line):
+        if line["text"].strip(" :#"):
+            return line["text"]
+    return None
 
 
 def value_far_right(lines, label_line):
-    """The text of the last line on the label's row (where totals usually are)."""
     found = lines_to_the_right(lines, label_line)
     if not found:
         return None
-    return found[-1]["text"]
+    last = found[-1]
+    further = lines_to_the_right(lines, last)
+    while further:
+        last = further[-1]
+        further = lines_to_the_right(lines, last)
+    return last["text"]
 
 
 def value_below(lines, label_line):
-    """The text of the nearest line under the label, overlapping it sideways."""
     label_box = label_line["box"]
     height = label_box[3] - label_box[1]
     best = None
@@ -429,41 +604,80 @@ def value_below(lines, label_line):
     return best["text"]
 
 
-# =====================================================================================
-# 6. Clean a value, or say that it is not one (return None)
-# =====================================================================================
+# ---------- 6. Clean a value, or say that it is not one ----------
+
 
 def normalize_code(text):
-    """Keep a code such as '0545475-1' or 'BP-CI-0007'. A code has at least one digit.
-
-    'NO:4265683-4' -> '4265683-4' (a short word left over from the same label).
-    'GST #: 1206-...' or 'DATED: 22/07/2026' -> None: that is the next label, so OCR missed the real value.
-    A date is never a code.
-    """
     if not text or not has_digit(text):
         return None
 
-    # A label in front ('NO:' or 'GST #:'): letters, spaces and dots, then ':' or '#'.
     end = 0
     while end < len(text) and (is_letter(text[end]) or text[end] in " ."):
         end += 1
     if 0 < end < len(text) and text[end] in ":#":
         if count_letters(text[:end]) >= 3:
-            return None                        # a real label of its own: the next field, not our value
+            return None
         text = text[end + 1:]
 
-    text = cut_at(text, "|,")                  # 'E57...,NTN: 434' -> keep the part before the next label
+    text = cut_at(text, "|,")
     text = text.strip(" :#.：")
-    text = drop_no_word(text)                  # 'NO. 02-04-5605-004-46' -> '02-04-...'
+    text = drop_no_word(text)
     if starts_with_two_words(text):
-        return None                            # 'STN L2-34-...' or 'Example Buyer ...': words, not a code
+        return None
     if not has_digit(text) or normalize_date(text):
         return None
     return text
 
 
+def normalize_invoice_number(text):
+    code = normalize_code(text)
+    if code and is_fbr_invoice_number(code):
+        return None
+    if code and code.lower().startswith("date"):
+        return None
+    return code
+
+
+def find_inv_word(lines):
+    for line in lines:
+        for word in line["text"].split():
+            if word.lower().startswith("inv#") and has_digit(word):
+                return word[4:]
+    return None
+
+
+def find_next_to_word_invoice(lines):
+    for line in lines:
+        if line["text"].strip().lower() != "invoice":
+            continue
+        value = value_to_the_right(lines, line)
+        if value and len(value.split()) == 1:
+            code = normalize_invoice_number(value)
+            if code:
+                return code
+    return None
+
+
+def is_fbr_invoice_number(code):
+    code = code.strip().upper()
+    digits = 0
+    while digits < len(code) and code[digits].isdecimal():
+        digits += 1
+    if digits < 7 or digits > 13:
+        return False
+    rest = code[digits:]
+    return len(rest) >= 8 and rest[0] == "D" and rest[1] in "I1" and rest.isalnum()
+
+
+def find_fbr_number_anywhere(lines):
+    for line in lines:
+        for word in line["text"].replace(":", " ").replace("#", " ").split():
+            if is_fbr_invoice_number(word):
+                return word.upper()
+    return None
+
+
 def drop_no_word(text):
-    """'NO. 02-04-5605' or 'no 123' -> the text after the word 'no'."""
     if text[:2].lower() != "no":
         return text
     rest = text[2:]
@@ -475,7 +689,6 @@ def drop_no_word(text):
 
 
 def starts_with_two_words(text):
-    """True for 'STN L2-34' or 'Example Buyer': a word of 3+ letters (maybe a dot), a space, another letter."""
     end = 0
     while end < len(text) and is_letter(text[end]):
         end += 1
@@ -490,29 +703,31 @@ def starts_with_two_words(text):
 
 
 def normalize_name(text):
-    """A company name: words with letters, not a heading and not the next label ('Buyer's Name ...')."""
-    text = (text or "").strip(" :.-")
+    text = (text or "").strip(" :.-&")
     if count_letters(text) < 3 or is_heading(text) or starts_with_any(text.lower(), NEXT_LABEL_WORDS):
         return None
     if text[:1].isdigit():
-        return None                            # '13A Block H ...' is an address, not a name
+        return None
     return text
 
 
 def normalize_po(text):
-    """A PO number is one word: '219975 DC-1678' -> '219975' (the DC number printed next to it is dropped)."""
     code = normalize_code(text)
     if not code:
         return None
-    return code.split()[0]
+    first_word = code.split()[0]
+    if not has_digit(first_word):
+        return None
+    return first_word
 
 
 def normalize_ntn(text):
-    """A supplier NTN: a code with 7 to 13 digits ('0545475-1', 'NTN.4239905'), and not our own NTN."""
     code = normalize_code(text)
     if not code:
         return None
-    code = code.split()[0]                     # '6288073-7 STRN# 4240117230371' -> '6288073-7'
+    code = code.split()[0]
+    if len(code) == 7 and code[0].isalpha() and code[1:].isdecimal():
+        return code.upper()
     digits = only_digits(code)
     if len(digits) < 7 or len(digits) > 13 or is_buyer_number(code):
         return None
@@ -520,13 +735,11 @@ def normalize_ntn(text):
 
 
 def normalize_strn(text):
-    """A supplier STRN / GST No.: 11 to 13 digits ('32-77-8761-929-79'), and not our own STRN.
-
-    An amount such as 'GST: 17,712.00' has too few digits, so it is skipped.
-    """
     code = normalize_code(text)
     if not code:
         return None
+    if code.lower().startswith("no."):
+        code = code[3:]
     digits = only_digits(code)
     if len(digits) < 11 or len(digits) > 13 or is_buyer_number(code):
         return None
@@ -534,7 +747,6 @@ def normalize_strn(text):
 
 
 def is_registration_number(text):
-    """True for a tax number such as 'GST: 03-00-4151-741-19': a digit, '-' and a digit. An amount never has that."""
     for position in range(1, len(text) - 1):
         if text[position] == "-" and text[position - 1].isdecimal() and text[position + 1].isdecimal():
             return True
@@ -542,10 +754,6 @@ def is_registration_number(text):
 
 
 def is_buyer_number(code):
-    """True for our own NTN / STRN (BUYER_TAX_NUMBERS in .env). '7654321-9' matches '7654321'.
-
-    OCR sometimes reads 1 as L or I, and 0 as O ('L9-99-9999-999-99'), so those letters count as digits here.
-    """
     for wrong, right in (("L", "1"), ("l", "1"), ("I", "1"), ("O", "0"), ("o", "0")):
         code = code.replace(wrong, right)
     digits = only_digits(code)
@@ -556,26 +764,24 @@ def is_buyer_number(code):
 
 
 def normalize_address(text):
-    """Keep text that looks like an address, not a heading such as 'SALES TAX INVOICE'."""
     if not text or len(text) < 10 or is_heading(text):
         return None
     return text.strip()
 
 
 def normalize_date(text):
-    """Turn '13/07/2026' or 'July 08, 2026' into '2026-07-13'. Return None if it is not a date."""
     if not text:
         return None
+    text = text.strip().lstrip(":").strip()
     for date_format in DATE_FORMATS:
         try:
-            return datetime.strptime(text.strip(), date_format).strftime("%Y-%m-%d")
+            return datetime.strptime(text, date_format).strftime("%Y-%m-%d")
         except ValueError:
             continue
     return None
 
 
 def normalize_amount(text):
-    """Turn 'PKR 12,500.00' into '12500.00' (the last number of the text). None if there is no number."""
     if not text:
         return None
     numbers = find_numbers(text)
@@ -585,7 +791,6 @@ def normalize_amount(text):
 
 
 def normalize_percent(text):
-    """Turn '18 %' into '18'. Return None if there is no number with a percent sign."""
     text = text or ""
     for start in range(len(text)):
         if not text[start].isdecimal():
@@ -600,68 +805,34 @@ def normalize_percent(text):
 
 
 def normalize_rate(text):
-    """A sales tax rate: '18 %' -> '18'. More than 30 % is not a tax rate ('100% COTTON')."""
     rate = normalize_percent(text)
     if rate is None or float(rate) > 30:
         return None
     return rate
 
 
-def normalize_words(text):
-    """Keep text that looks like an amount written in words, without its label in front:
-    'Totall in Words One Hundred ... Only.' -> 'One Hundred ... Only.'"""
-    if not text or count_letters(text) < 10:
-        return None
-    text = text.strip()
-    position = text.lower().find("in words")
-    if 0 <= position <= 20:
-        text = text[position + len("in words"):].strip(" :.-")
-    return text or None
+# ---------- 7. Line items ----------
 
-
-# =====================================================================================
-# 7. Line items: the rows of the items table
-#
-#    a. Put OCR lines that sit at the same height into rows.
-#    b. Find the header row: it has a "Qty" or "Quantity" word. Rows right above or below it
-#       without any digit belong to the header too ("Value" above "Excluded").
-#    c. Every header word becomes a column (its middle x), named by COLUMN_RULES ("Rate" -> rate).
-#    d. Every row under the header, until a "Total" row, is one line item: each OCR line goes
-#       to the column whose middle is nearest. A row without quantity or amount is the second
-#       line of the item above (a description written on two lines).
-# =====================================================================================
-
-# Header words -> column. The first rule that matches wins, so the order matters.
-# Each rule: (column, text found anywhere in the header, words that must stand on their own).
-# "^%" means: the header starts with "%".
-# "further" and "disc" columns are recognised only so that their numbers do not land in
-# another column; they are not kept (the form has no such line columns).
 COLUMN_RULES = [
-    # Value incl. Tax ("Total Indl." = OCR of "Incl.")
-    ("amount_incl_tax", ["incl", "including", "line total", "val inc", "value inc", "total in"], []),
-    # Sales Tax (before the plain "amount" rule)
-    ("sales_tax", ["st amount", "tax amount"], []),
-    # Value excl. Tax ("Ex. Tax"; "AMOUNT Ed. GST" = OCR of "Excl.")
-    ("amount", ["excl", "exclusive", "excluded", "amount"], ["ex", "exc"]),
-    # Tax % (not "Sale Tax 18%", that is the tax amount)
+    ("amount_incl_tax", ["incl", "including", "line total", "val inc", "value inc", "total in", "inc. tax",
+                         "inc tax"], []),
+    ("sales_tax", ["st amount", "tax amount", "gst payable", "g.s.t. payable", "g.s.t payable", "tax payable"], []),
+    ("amount", ["excl", "exclusive", "excluded", "exic", "exlc", "amount"], ["ex", "exc"]),
     ("tax_rate", ["rate of", "st rate", "tax rate", "tax%", "tax %", "^%"], []),
-    # (not kept: further / other tax columns)
-    ("further_tax", ["further", "other"], []),
-    # Sales Tax ("S.T Value", "G.S.T")
+    ("further_tax", ["further", "other", "fur. tax", "fur tax"], []),
     ("sales_tax", ["sales tax", "sale tax", "gst", "g.st", "gs.t", "g.s.t", "tax"], ["st", "s.t"]),
-    ("discount", ["disc"], []),                                       # (not kept)
-    ("quantity", ["qty", "quantity", "quanity"], []),                 # Quantity (misreads: see column_name)
-    ("rate", ["rate", "price"], []),                                  # Rate
-    ("hs_code", ["hs", "h.s"], []),                                   # HS Code
-    ("uom", ["uom", "unit"], []),                                     # UOM
-    ("description", ["desc", "item", "goods", "particular", "product"], []),   # Description
-    ("amount", ["value"], []),                                        # Value excl. Tax
-    ("amount_incl_tax", ["total"], []),                               # Value incl. Tax
+    ("discount", ["disc"], []),
+    ("quantity", ["qty", "quantity", "quanity"], []),
+    ("rate", ["rate", "price"], []),
+    ("hs_code", ["hs", "h.s"], []),
+    ("uom", ["uom", "unit"], []),
+    ("description", ["desc", "item", "goods", "particular", "product"], []),
+    ("amount_incl_tax", ["total value"], []),
+    ("amount", ["value"], []),
+    ("amount_incl_tax", ["total"], ["net"]),
 ]
 NUMBER_COLUMNS = ("quantity", "rate", "amount", "tax_rate", "sales_tax", "further_tax", "discount", "amount_incl_tax")
 
-# The header row of the items table has one of these words, or a word that looks like "quantity"
-# (OCR misreads it: "Ouantity", "Qsantity", "Quantlty").
 QUANTITY_WORDS = ["qty", "qnty", "quantity", "quanity"]
 
 
@@ -670,7 +841,6 @@ def is_quantity_word(word):
 
 
 def has_quantity_word_in(text):
-    """True for "Qty", "Quantity" and OCR misreads: "Q.antity", "Q. antity", "Cu antity", "Qsantity Number"."""
     text = text.lower()
     for word in split_words(text.replace(".", "")):
         if is_quantity_word(word):
@@ -683,7 +853,78 @@ def has_quantity_word_in(text):
 
 
 def extract_line_items(lines):
-    """Return the line items of one page: [{"description": ..., "quantity": ..., ...}, ...]."""
+    items = read_table_items(lines)
+    if not items:
+        items = single_item_from_total_row(lines)
+    return items
+
+
+def single_item_from_total_row(lines):
+    found = find_total_row(lines)
+    if not found:
+        return []
+    total_line, amount, sales_tax, amount_incl_tax = found
+
+    matches = []
+    for line in lines:
+        if top_y(line) >= top_y(total_line) - 5:
+            continue
+        if has_letter(line["text"]):
+            continue
+        value = to_number(normalize_amount(line["text"]))
+        if value and abs(value - to_number(amount_incl_tax)) <= 1:
+            matches.append(line)
+    if len(matches) != 1:
+        return []
+    item_line = matches[0]
+    row = [line for line in lines if abs(middle_y(line) - middle_y(item_line)) <= 8]
+
+    texts = []
+    for line in lines:
+        near = top_y(item_line) - 14 <= top_y(line) <= top_y(item_line) + 4
+        if near and has_letter(line["text"]) and not is_quantity_text(line["text"]) \
+                and not is_hs_code_line(line["text"]) and line["box"][0] < item_line["box"][0]:
+            texts.append(line)
+    texts.sort(key=lambda line: (line["box"][0] // 40, top_y(line)))
+    description = ""
+    if texts:
+        first = texts[0]
+        description = first["text"]
+        for line in lines:
+            under = 0 < top_y(line) - top_y(first) <= 14 and abs(line["box"][0] - first["box"][0]) <= 8
+            if under and line["score"] >= 0.9 and has_letter(line["text"]) and not is_hs_code_line(line["text"]):
+                description += " " + line["text"]
+                break
+
+    quantity = ""
+    for line in row:
+        if is_quantity_text(line["text"]):
+            quantity = normalize_amount(line["text"].split(":")[-1]) or ""
+            if not is_positive(quantity):
+                quantity = ""
+
+    rate = to_number(sales_tax) / to_number(amount) * 100
+    tax_rate = str(round(rate)) if abs(rate - round(rate)) <= 0.1 else ""
+
+    item = {key: "" for key in LINE_FIELDS}
+    item.update({"description": description, "quantity": quantity, "amount": amount, "tax_rate": tax_rate,
+                 "sales_tax": sales_tax, "amount_incl_tax": amount_incl_tax})
+    return [item]
+
+
+def is_hs_code_line(text):
+    words = split_words(text.lower())
+    if not words or words[0] != "hs":
+        return False
+    return ":" in text or (len(words) > 1 and words[1] == "code")
+
+
+def is_quantity_text(text):
+    words = split_words(text.lower())
+    return bool(words) and ":" in text and (words[0] == "qty" or looks_like(words[0], "qty"))
+
+
+def read_table_items(lines):
     rows, columns = find_table(lines)
     if not rows:
         return []
@@ -691,45 +932,82 @@ def extract_line_items(lines):
     items = []
     for row in rows:
         if is_total_row(row):
-            break                                          # the totals row ends the table
+            break
         item = read_row(row, columns)
         if not item or is_empty_table_row(item):
-            continue                                       # an empty printed row: "7   0.00   0.00   0.00"
+            continue
+        if items and is_rest_of_item_above(items[-1], item):
+            join_with_item_above(items[-1], item)
+            continue
+        if items and is_sum_of_items(items, item):
+            break
 
         has_quantity_or_amount = is_positive(item.get("quantity")) or is_positive(item.get("amount"))
         has_money = is_positive(item.get("amount")) or is_positive(item.get("amount_incl_tax"))
         if items and not has_quantity_or_amount:
-            join_with_item_above(items[-1], item)          # a second line of the item above
+            join_with_item_above(items[-1], item)
         elif has_money or (has_quantity_or_amount and item.get("description")):
             items.append(item)
-        # else: a lone number such as a serial number, not an item
 
     result = []
     for item in items:
         fix_item(item)
         row = {}
-        for key in LINE_FIELDS:                            # only the columns of the form, in its order
+        for key in LINE_FIELDS:
             row[key] = item.get(key, "")
         result.append(row)
     return result
 
 
+def is_rest_of_item_above(above, item):
+    if not is_positive(item.get("rate")) and not item.get("hs_code") and is_positive(item.get("amount")) \
+            and item.get("amount") == above.get("amount"):
+        return True
+    if is_positive(above.get("quantity")) and is_positive(above.get("amount")):
+        return False
+    for name in NUMBER_COLUMNS:
+        if item.get(name) and above.get(name):
+            return False
+    return True
+
+
+def is_sum_of_items(items, item):
+    if is_positive(item.get("rate")) or item.get("hs_code"):
+        return False
+    amount = to_number(item.get("amount"))
+    if not amount:
+        return False
+    total = 0
+    total_quantity = 0
+    for above in items:
+        total += to_number(above.get("amount")) or 0
+        total_quantity += to_number(above.get("quantity")) or 0
+    quantity = to_number(item.get("quantity"))
+    if quantity and abs(quantity - total_quantity) > 0.01:
+        return False
+    return abs(total - amount) <= 1
+
+
 def extract_totals_row(lines):
-    """The bill's "TOTAL" row under the items table, read column by column: {"amount": "989", ...}."""
     rows, columns = find_table(lines)
     if not rows:
         return {}
-    for row in rows:
+    for index, row in enumerate(rows):
         if is_total_row(row):
             totals = read_row(row, columns)
-            totals.pop("description", None)                # the word "TOTAL" itself
+            totals.pop("description", None)
+            has_money = totals.get("amount") or totals.get("sales_tax") or totals.get("amount_incl_tax")
+            if not has_money and index > 0 and not has_letter(row_text(rows[index - 1])):
+                above = read_row(rows[index - 1], columns)
+                for name, value in above.items():
+                    if not totals.get(name):
+                        totals[name] = value
             fix_item(totals)
             return totals
     return {}
 
 
 def find_table(lines):
-    """The rows under the table's header row, and the table's columns. (None, None) when the page has no table."""
     text_lines = []
     for line in lines:
         if line["text"].strip():
@@ -747,14 +1025,13 @@ def find_table(lines):
 
 
 def group_rows(lines):
-    """Lines whose middles are close in height form one row (top to bottom, left to right)."""
     heights = []
     for line in lines:
         heights.append(line["box"][3] - line["box"][1])
     heights.sort()
     if not heights:
         heights = [20]
-    gap = heights[len(heights) // 2] * 0.6        # a bit more than half a normal line height
+    gap = heights[len(heights) // 2] * 0.6
 
     rows = []
     for line in sorted(lines, key=middle_y):
@@ -768,7 +1045,6 @@ def group_rows(lines):
 
 
 def row_text(row):
-    """All the text of one row, in small letters."""
     texts = []
     for line in row:
         texts.append(line["text"])
@@ -776,7 +1052,6 @@ def row_text(row):
 
 
 def is_total_row(row):
-    """True for the "TOTAL" row under the items: a word that starts with "total", or "Totai" (OCR of "Total")."""
     text = row_text(row)
     if has_word(text, "total", whole=False):
         return True
@@ -787,7 +1062,6 @@ def is_total_row(row):
 
 
 def find_header(rows):
-    """(first, last) index of the header rows: the row with a "Qty" word and the word rows right around it."""
     for index, row in enumerate(rows):
         has_quantity_word = False
         for line in row:
@@ -802,7 +1076,6 @@ def find_header(rows):
                 last += 1
             return first, last
 
-    # No "Qty" word (OCR read "Pcs" as "Pas"): the first word row that names 3 or more different columns.
     for index, row in enumerate(rows):
         names = []
         for line in row:
@@ -810,68 +1083,83 @@ def find_header(rows):
             if name and name not in names:
                 names.append(name)
         if len(names) >= 3 and is_word_row(row):
-            return index, index
+            last = index
+            if last + 1 < len(rows) and is_word_row(rows[last + 1]):
+                last += 1
+            return index, last
     return None
 
 
 def is_word_row(row):
-    """True for a header row: words only, or words with a stray plain number ("UM Unit  UM Rate  Amount  4").
-
-    A piece such as "@18%" or "12.50" still means it is not a header row.
-    """
     stray_numbers = 0
+    has_rate = False
     for line in row:
         text = line["text"].strip()
         if not has_digit(text):
             continue
+        if "%" in text and len(text) <= 8:
+            has_rate = True
+            continue
         if not (text.isdecimal() and len(text) <= 6):
             return False
         stray_numbers += 1
+    if has_rate and not only_heading_words(row):
+        return False
     return stray_numbers * 2 < len(row)
 
 
+def only_heading_words(row):
+    for line in row:
+        if has_letter(line["text"]) and not column_name(line["text"]):
+            return False
+    return True
+
+
 def build_columns(header_rows):
-    """One column per header word; words written under each other join one column."""
     columns = []
     for row in header_rows:
         for line in row:
             x = middle_x(line)
-            column = column_at(columns, x)
+            column = column_at(columns, x) or column_right_above(columns, line)
             if column:
                 column["label"] += " " + line["text"]
+                column["left"] = min(column["left"], line["box"][0])
+                column["right"] = max(column["right"], line["box"][2])
             else:
                 columns.append({"label": line["text"], "left": line["box"][0], "right": line["box"][2], "x": x})
 
-    has_quantity = False
     for column in columns:
         column["name"] = column_name(column["label"])
-        if column["name"] == "quantity":
-            has_quantity = True
 
-    # A table without a "Qty" column often counts in "Pcs" (pieces).
-    if not has_quantity:
-        for column in columns:
-            if column["name"] is None and has_word(column["label"].lower(), "pcs"):
-                column["name"] = "quantity"
+    for column in columns:
+        if column["name"] is None and has_word(column["label"].lower(), "pcs"):
+            column["name"] = "quantity"
 
-    named_columns = []
     for column in columns:
         if column["name"]:
-            named_columns.append(column)
-    return named_columns
+            return columns
+    return []
 
 
 def column_at(columns, x):
-    """The column that already covers position x, or None."""
     for column in columns:
         if column["left"] <= x <= column["right"]:
             return column
     return None
 
 
+def column_right_above(columns, line):
+    width = line["box"][2] - line["box"][0]
+    for column in columns:
+        overlap = min(line["box"][2], column["right"]) - max(line["box"][0], column["left"])
+        narrower = min(width, column["right"] - column["left"])
+        if overlap > narrower / 2:
+            return column
+    return None
+
+
 def column_name(label):
-    """'Value Excluded' -> 'amount', 'Qty' -> 'quantity' (see COLUMN_RULES)."""
-    label = " ".join(label.lower().split())         # one space between words: "Tax  %" -> "tax %"
+    label = " ".join(label.lower().split())
     for name, pieces, words in COLUMN_RULES:
         for piece in pieces:
             if piece == "^%" and label.startswith("%"):
@@ -882,30 +1170,80 @@ def column_name(label):
             if has_word(label, word):
                 return name
     if has_quantity_word_in(label):
-        return "quantity"                           # "Qsantity Number": OCR misread "Quantity"
+        return "quantity"
     return None
 
 
 def read_row(row, columns):
-    """One table row -> {"description": "...", "quantity": "824", ...}."""
     item = {}
     for line in row:
-        name = nearest_column(columns, line)["name"]
-        if name in NUMBER_COLUMNS:
-            value = normalize_amount(line["text"]) or ""
+        text = line["text"].strip()
+        if is_serial_heading(text):
+            continue
+        if has_letter(text):
+            name = nearest_column(known_columns(columns), line)["name"]
         else:
-            value = line["text"].strip()
+            name = nearest_column(columns, line)["name"]
+        if name is None:
+            continue
+
+        rate = normalize_rate(text)
+        if rate and not has_letter(text) and not item.get("tax_rate"):
+            item["tax_rate"] = rate
+            continue
+
+        if name in NUMBER_COLUMNS:
+            value = normalize_amount(text) or ""
+            if name == "quantity" and not item.get("uom"):
+                unit = unit_after_number(text)
+                if unit:
+                    item["uom"] = unit
+        else:
+            value = text
         if not value:
             continue
+        if name == "description" and value.isdecimal() and len(value) <= 3:
+            continue
         if name == "description":
-            item[name] = (item.get(name, "") + " " + value).strip()   # several pieces join into one text
+            item[name] = (item.get(name, "") + " " + value).strip()
+        elif name == "rate" and item.get("rate"):
+            continue
         else:
             item[name] = value
     return item
 
 
+SERIAL_HEADINGS = ["s.", "s", "no.", "no", "sr.", "sr", "sr.#", "sr#", "s#", "#", "s.no", "s.no.", "s/no", "sno"]
+
+
+def is_serial_heading(text):
+    return text.lower().replace(" ", "") in SERIAL_HEADINGS
+
+
+def unit_after_number(text):
+    words = text.split()
+    if len(words) == 1:
+        start = 0
+        while start < len(text) and not is_letter(text[start]):
+            start += 1
+        words = [text[:start], text[start:]]
+    if len(words) != 2 or not has_digit(words[0]):
+        return None
+    unit = words[1].strip(".,")
+    if unit.isalpha() and len(unit) <= 6:
+        return unit
+    return None
+
+
+def known_columns(columns):
+    known = []
+    for column in columns:
+        if column["name"]:
+            known.append(column)
+    return known
+
+
 def nearest_column(columns, line):
-    """The column whose middle is closest to the middle of this line."""
     best = columns[0]
     for column in columns:
         if abs(column["x"] - middle_x(line)) < abs(best["x"] - middle_x(line)):
@@ -914,18 +1252,16 @@ def nearest_column(columns, line):
 
 
 def is_empty_table_row(item):
-    """A printed but empty row of the table: no number above 0, and no text other than a serial number."""
     for name, value in item.items():
         if name in NUMBER_COLUMNS:
             if is_positive(value):
                 return False
-        elif value.strip(" .0123456789\t\n\r\f\v"):        # anything but a serial number such as "7."
+        elif value.strip(" .0123456789\t\n\r\f\v"):
             return False
     return True
 
 
 def join_with_item_above(above, item):
-    """Add the pieces of a second table line to the item above: text is appended, empty numbers are filled."""
     for name, value in item.items():
         if name in ("description", "hs_code", "uom"):
             above[name] = (above.get(name, "") + " " + value).strip()
@@ -934,17 +1270,22 @@ def join_with_item_above(above, item):
 
 
 def fix_item(item):
-    """Repair the usual OCR mistakes in one line item, using quantity x rate = amount as the check."""
-    # "4819.1000MATT LAMINATE" in the HS code column: the code, then the description.
     code, rest = split_hs_code(item.get("hs_code", ""))
     if code:
         item["hs_code"] = code
         item["description"] = (rest + " " + item.get("description", "")).strip()
 
-    # "1 Self Adhesive Sticker": drop the serial number in front of the description.
+    if has_letter(item.get("hs_code", "")):
+        item["description"] = (item["hs_code"] + " " + item.get("description", "")).strip()
+        item["hs_code"] = ""
+
+    code, rest = take_hs_code_out(item.get("description", ""))
+    if code and not item.get("hs_code"):
+        item["hs_code"] = code
+        item["description"] = rest
+
     item["description"] = drop_serial_number(item.get("description", ""))
 
-    # A comma read instead of a dot makes a number 1000 times too big ("12,397.000" -> "12397000").
     quantity = to_number(item.get("quantity"))
     rate = to_number(item.get("rate"))
     amount = to_number(item.get("amount"))
@@ -959,20 +1300,59 @@ def fix_item(item):
         total = total / 1000
         item["amount_incl_tax"] = f"{total:.2f}"
 
-    # A "total incl. tax" smaller than the amount is really the sales tax.
     if amount and total and total < amount:
         if not item.get("sales_tax"):
             item["sales_tax"] = item["amount_incl_tax"]
         item["amount_incl_tax"] = ""
         total = None
 
-    # When the table has no sales tax column, it is the difference between the two values.
     if not item.get("sales_tax") and amount and total and total > amount:
         item["sales_tax"] = f"{total - amount:.2f}"
 
+    sales_tax = to_number(item.get("sales_tax"))
+    if not item.get("tax_rate") and amount and sales_tax:
+        item["tax_rate"] = whole_percent(sales_tax, amount)
+
+
+def whole_percent(part, whole):
+    percent = part / whole * 100
+    if abs(percent - round(percent)) <= 0.05 and 0 < round(percent) <= 30:
+        return str(round(percent))
+    return ""
+
+
+def fill_tax_from_header(items, fields):
+    rate = to_number(fields.get("sales_tax_rate"))
+    bill_tax = to_number(fields.get("tax"))
+    if not items or not rate or not bill_tax:
+        return
+    taxes = []
+    for item in items:
+        amount = to_number(item.get("amount"))
+        if not amount or item.get("sales_tax") or item.get("amount_incl_tax"):
+            return
+        taxes.append(round(amount * rate / 100, 2))
+    if abs(sum(taxes) - bill_tax) > len(items):
+        return
+    for item, tax in zip(items, taxes):
+        item["tax_rate"] = fields["sales_tax_rate"]
+        item["sales_tax"] = f"{tax:.2f}"
+        item["amount_incl_tax"] = f"{to_number(item['amount']) + tax:.2f}"
+
+
+def fill_total_quantity_from_items(fields, items):
+    if fields.get("total_quantity") or not items:
+        return
+    total = 0
+    for item in items:
+        quantity = to_number(item.get("quantity"))
+        if not quantity:
+            return
+        total += quantity
+    fields["total_quantity"] = f"{total:g}"
+
 
 def split_hs_code(text):
-    """'4819.1000MATT LAMINATE' -> ('4819.1000', 'MATT LAMINATE'). ('', '') when it does not start like that."""
     if len(text) < 7 or not text[:4].isdecimal() or text[4] != ".":
         return "", ""
     end = 5
@@ -984,8 +1364,35 @@ def split_hs_code(text):
     return text[:end], rest
 
 
+HS_CODE_WORDS = ["hs code", "h.s code", "h.s. code", "hsc", "h.s.", "h.s", "hs"]
+
+
+def take_hs_code_out(text):
+    lower = text.lower()
+    for word in HS_CODE_WORDS:
+        start = lower.find(word)
+        if start == -1 or (start > 0 and is_word_character(lower[start - 1])):
+            continue
+        after = start + len(word)
+        if after < len(lower) and is_letter(lower[after]):
+            continue
+        numbers = find_numbers(text[after:after + 20])
+        if not numbers:
+            continue
+        code = numbers[0]
+        if len(code) < 7 or not code[:4].isdecimal() or code[4] != ".":
+            continue
+        end = text.find(code, after) + len(code)
+        if start > 0 and text[start - 1] == "(":
+            start -= 1
+        if end < len(text) and text[end] == ")":
+            end += 1
+        rest = (text[:start] + " " + text[end:]).split()
+        return code, " ".join(rest)
+    return "", text
+
+
 def drop_serial_number(text):
-    """'1 Self Adhesive Sticker' -> 'Self Adhesive Sticker' (1 to 3 digits, a space, then a letter)."""
     end = 0
     while end < len(text) and text[end].isdecimal():
         end += 1
@@ -997,9 +1404,8 @@ def drop_serial_number(text):
     return text
 
 
-# =====================================================================================
-# 8. Small text helpers
-# =====================================================================================
+# ---------- 8. Small text helpers ----------
+
 
 def left_x(line):
     return line["box"][0]
@@ -1018,7 +1424,6 @@ def middle_y(line):
 
 
 def same_row(box_a, box_b):
-    """True when two boxes sit on the same text row."""
     middle_a = (box_a[1] + box_a[3]) / 2
     middle_b = (box_b[1] + box_b[3]) / 2
     height = box_a[3] - box_a[1]
@@ -1041,12 +1446,10 @@ def count_letters(text):
 
 
 def is_letter(character):
-    """A to Z or a to z."""
     return character.isascii() and character.isalpha()
 
 
 def has_letter(text):
-    """True when the text has at least one letter A to Z or a to z."""
     for character in text:
         if is_letter(character):
             return True
@@ -1054,10 +1457,6 @@ def has_letter(text):
 
 
 def looks_like(word, target):
-    """True when word is target with a few letters misread ("qsantity", "totai") or 1 letter missing ("qantity").
-
-    Long words (8+ letters) may have 2 misread letters, short words only 1 ("metal" is not "total").
-    """
     if len(word) == len(target) - 1:
         for position in range(len(target)):
             if target[:position] + target[position + 1:] == word:
@@ -1075,7 +1474,6 @@ def looks_like(word, target):
 
 
 def starts_with_any(text, beginnings):
-    """True when text starts with one of the beginnings."""
     for beginning in beginnings:
         if text.startswith(beginning):
             return True
@@ -1087,7 +1485,6 @@ def is_word_character(character):
 
 
 def split_words(text):
-    """'Qty (Kg.)' -> ['Qty', 'Kg']: the words of a text, without the signs between them."""
     words = []
     word = ""
     for character in text:
@@ -1103,10 +1500,6 @@ def split_words(text):
 
 
 def has_word(text, word, whole=True):
-    """True when word stands on its own in text ('s.t' in 's.t value', not in 'first').
-
-    whole=False: the word only has to start there ('total' in 'totals').
-    """
     start = text.find(word)
     while start != -1:
         end = start + len(word)
@@ -1119,7 +1512,6 @@ def has_word(text, word, whole=True):
 
 
 def only_digits(text):
-    """'32-77-8761' -> '32778761'."""
     digits = ""
     for character in text:
         if character.isdecimal():
@@ -1128,7 +1520,6 @@ def only_digits(text):
 
 
 def find_numbers(text):
-    """'Qty 1,250 @ 10.50' -> ['1,250', '10.50']."""
     numbers = []
     position = 0
     while position < len(text):
@@ -1137,7 +1528,7 @@ def find_numbers(text):
             number = text[position:end]
             dots = number.count(".")
             if dots > 1:
-                number = number.replace(".", ",", dots - 1)     # "369.201.35" -> "369,201.35"
+                number = number.replace(".", ",", dots - 1)
             numbers.append(number)
             position = end
         else:
@@ -1146,12 +1537,9 @@ def find_numbers(text):
 
 
 def read_number(text, start, commas=True):
-    """Where the number that starts at text[start] ends: digits (and commas), then maybe '.' and digits."""
     end = start
     while end < len(text) and (text[end].isdecimal() or (commas and text[end] == ",")):
         end += 1
-    # "369.201.35": OCR read the thousands comma as a dot. A dot, 3 digits and then another dot
-    # is a thousands separator, so the number goes on.
     while commas and text[end:end + 1] == "." and len(text[end + 1:end + 4]) == 3 \
             and text[end + 1:end + 4].isdecimal() and text[end + 4:end + 5] == ".":
         end += 4
@@ -1165,7 +1553,6 @@ def read_number(text, start, commas=True):
 
 
 def cut_at(text, signs):
-    """The text before the first of these signs: cut_at('E57,NTN', '|,') -> 'E57'."""
     for position in range(len(text)):
         if text[position] in signs:
             return text[:position]
@@ -1173,7 +1560,6 @@ def cut_at(text, signs):
 
 
 def to_number(text):
-    """'12.5' -> 12.5; anything else -> None."""
     try:
         return float(text)
     except (TypeError, ValueError):
@@ -1181,6 +1567,5 @@ def to_number(text):
 
 
 def is_positive(text):
-    """True for a number bigger than 0 ("0.00" and empty are not)."""
     number = to_number(text)
     return number is not None and number > 0

@@ -1,19 +1,11 @@
-/* ==========================================================================
-   base.css - shared design system for every page
-   (tokens, top navigation bar, cards, buttons, forms, alerts,
-    status pills, toasts, loading states)
-   Page-specific styles belong in the page's own CSS file.
-   ========================================================================== */
-/* ---------- Design tokens (light) ----------
-   Premium navy / blue palette. Dark tokens apply when the operating system is dark
-   (unless the user chose light), or when the user chose dark with the theme switch
-   (data-theme on <html>). */
+/* ---------- base.css - shared design system for every page ---------- */
+/* ---------- Design tokens ---------- */
 :root {
     color-scheme: light;
     --gutter: 28px;
 }
 
-/* ---------- Design tokens (dark) ---------- */
+/* ---------- Design tokens ---------- */
 @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
         color-scheme: dark;
@@ -172,7 +164,6 @@ table {
     padding-right: var(--gutter);
 }
 
-/* One row: brand on the left; page links and the theme button grouped on the right */
 .app-header__inner {
     display: flex;
     align-items: center;
@@ -232,7 +223,6 @@ table {
     white-space: nowrap;
 }
 
-/* Page links: a soft pill track with the current page raised */
 .app-nav {
     display: flex;
     align-items: center;
@@ -461,7 +451,7 @@ table {
     font-size: 13px;
 }
 
-/* ---------- Alerts (inline messages) ---------- */
+/* ---------- Alerts ---------- */
 .alert {
     display: flex;
     align-items: flex-start;
@@ -842,7 +832,6 @@ table {
     }
 }
 
-/* Small screens: icon-only page links, no tagline (labels stay for screen readers). */
 @media (max-width: 720px) {
     :root {
         --gutter: 16px;
@@ -886,10 +875,7 @@ table {
     }
 }
 
-/* =====================================================================
-   Page links styled like the "Browse files" button:
-   solid blue active tab, white bold text, soft glow, rounded corners.
-   ===================================================================== */
+/* ---------- Page links styled like the "Browse files" button ---------- */
 .app-nav {
     padding: 4px;
     border-radius: 14px;
@@ -912,7 +898,6 @@ table {
     box-shadow: 0 0 0 3px var(--primary-ring);
 }
 
-/* Base: a raised glass-like surface */
 .button:not(#upload-button):not(#file-clear) {
     position: relative;
     overflow: hidden;
@@ -949,8 +934,6 @@ table {
     filter: none;
 }
 
-/* Sheen that sweeps across solid buttons on hover */
-/* Ghost: invisible until hovered, then a soft glass chip */
 .button--ghost:not(#upload-button):not(#file-clear) {
     border-color: transparent;
     background: transparent;
@@ -971,7 +954,6 @@ table {
     box-shadow: none;
 }
 
-/* Sizes */
 .button--sm:not(#upload-button):not(#file-clear) {
     min-height: 32px;
     padding: 5px 12px;
@@ -985,7 +967,6 @@ table {
     border-radius: 11px;
 }
 
-/* Disabled: flat and quiet, no glow, no sheen */
 .button:disabled:not(#upload-button):not(#file-clear),
 .button[aria-disabled="true"]:not(#upload-button):not(#file-clear) {
     opacity: 0.5;
@@ -994,7 +975,6 @@ table {
     box-shadow: none;
 }
 
-/* Round theme switch gets the same raised look */
 .theme-switch {
     border-color: var(--border-strong);
     background: linear-gradient(180deg, var(--surface) 0%, var(--surface-2) 100%);
@@ -1055,12 +1035,7 @@ table {
     color: var(--nav-pill-text);
 }
 
-/* =====================================================================
-   Theme-aware solid buttons (same logic as the header page links)
-   Light: white-to-tint pill with coloured text.
-   Dark: deep translucent pill with white text and a soft glow.
-   The Select document card keeps its own buttons.
-   ===================================================================== */
+/* ---------- Theme-aware solid buttons ---------- */
 :root {
     --midnight: #0B1220;
     --dark-navy: #111B2E;
@@ -1285,7 +1260,6 @@ table {
     --btn-ok-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 0 0 1px rgba(15, 138, 99, 0.14), 0 8px 20px -10px rgba(34, 181, 133, 0.6);
 }
 
-/* Primary */
 .button--primary:not(#upload-button):not(#file-clear) {
     border-color: var(--nav-pill-border);
     background: var(--nav-pill-bg);
@@ -1308,7 +1282,6 @@ table {
     box-shadow: var(--nav-pill-shadow), 0 0 0 3px var(--primary-ring);
 }
 
-/* Success */
 .button--success:not(#upload-button):not(#file-clear) {
     border-color: var(--btn-ok-border);
     background: var(--btn-ok-bg);
@@ -1331,9 +1304,122 @@ table {
     box-shadow: var(--btn-ok-shadow), 0 0 0 3px var(--primary-ring);
 }
 
-/* The sheen is tinted to the theme instead of plain white */
-/* Their icons take the text colour */
 .button--primary:not(#upload-button):not(#file-clear) .icon,
 .button--success:not(#upload-button):not(#file-clear) .icon {
     color: currentColor;
+}
+
+/* ---------- Logged-in user in the header ---------- */
+.app-user {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    font-family: "Segoe UI Variable Text", "Segoe UI", var(--font-sans);
+    line-height: 1.35;
+    text-decoration: none;
+    color: var(--header-text);
+}
+
+.app-user__name {
+    font-size: 13.5px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+.app-user__resp {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--danger);
+}
+
+.app-logout-form {
+    flex: none;
+    margin: 0 0 0 12px;
+}
+
+.app-logout {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 16px 0 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-full);
+    background: linear-gradient(180deg, var(--surface) 0%, var(--surface-2) 100%);
+    box-shadow: inset 0 1px 0 var(--btn-hi), var(--btn-shadow);
+    color: var(--header-muted);
+    font-family: "Segoe UI Variable Text", "Segoe UI", var(--font-sans);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.18s var(--ease), box-shadow 0.18s var(--ease), border-color 0.18s, color 0.18s;
+}
+
+.app-logout:hover {
+    border-color: var(--primary-solid);
+    background: linear-gradient(180deg, var(--surface) 0%, var(--primary-soft) 100%);
+    box-shadow: inset 0 1px 0 var(--btn-hi), var(--btn-shadow-hover);
+    color: var(--primary);
+    transform: translateY(-1px);
+}
+
+.app-logout:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--primary-ring);
+}
+
+.app-logout .icon {
+    width: 16px;
+    height: 16px;
+}
+
+.app-user__name,
+.app-user__resp {
+    white-space: nowrap;
+}
+
+@media (max-width: 1000px) {
+    .app-user__resp-name {
+        display: none;
+    }
+}
+
+@media (max-width: 720px) {
+    .app-user__name,
+    .app-logout__text {
+        display: none;
+    }
+
+    .app-logout-form {
+        margin: 0;
+    }
+
+    .app-logout {
+        width: 38px;
+        padding: 0;
+        justify-content: center;
+    }
+}
+
+@media (max-width: 580px) {
+    .app-header .brand__text {
+        display: none;
+    }
+}
+
+.app-user__name,
+.app-user__resp {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+@media (max-width: 1000px) {
+    .app-nav__label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+    }
 }

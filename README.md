@@ -1,17 +1,20 @@
 # Document Automation (mini)
 
 Upload a PDF of invoices, turn its pages into pictures, read them with PaddleOCR, review and correct
-the fields and line items, and post a saved invoice to the Oracle tables `XXDA_INVOICE_HEADERS` and
-`XXDA_INVOICE_LINES` (the same tables as the main Document Automation project).
+the fields and line items, and post a saved invoice to the Oracle tables `AP_INV_SCAN_H` and
+`AP_INV_SCAN_L` (made once with `deploy/database/create_invoice_tables.sql`).
 
 ## What it does, step by step
 
 1. **Upload** a PDF (up to 20 MB). Only PDF files can be turned into page pictures.
-2. **Convert** every page to a PNG picture (150 to 600 DPI).
+2. **Convert** every page to a PNG picture (200 to 600 DPI).
 3. **OCR** runs in one background thread; the page shows the progress.
 4. **Extraction**: 18 header fields and the line items of the table are read with simple rules.
 5. **Review**: the user corrects the values and line items, then saves (`draft` or `saved`).
-6. **Post to database**: a saved invoice goes to the two tables in one transaction. After that it is read-only.
+6. **Post to matching**: a saved invoice goes to the two tables in one transaction. After that it is read-only.
+7. **Matching and Transfer to EBS**: the user chooses the EBS values (supplier, site, PO, receipt) and sends
+   the invoice to Oracle Payables. A sent invoice is read-only. This needs `deploy/database/stm_inv_scan_ebs_post.sql`,
+   run once in the database (follow the steps at the top of that file).
 
 One page is one invoice. Line items are read with simple rules: on harder bills about one row in four can be
 read wrong, so check the line items table on the review page before posting.
@@ -122,9 +125,9 @@ ONNX Runtime or NumPy wheels need glibc 2.28 and do not run on Oracle Linux 7.9.
 ## Rules for production
 
 - **One process only.** Do not run two copies on the same `storage` folder.
-- **No login.** Anyone who can open the address can use it: keep it on the internal network.
-- **The database.** The app only INSERTs into `XXDA_INVOICE_HEADERS` and `XXDA_INVOICE_LINES`; it never
-  creates or changes tables. Rows it posts have `POSTED_BY = APP_USER_NAME` (`mini-doc-automation`).
+- **Login.** Users log in with their Oracle EBS username and choose a responsibility. Every user sees all documents.
+- **The database.** The app only INSERTs into `AP_INV_SCAN_H` and `AP_INV_SCAN_L`; it never
+  creates or changes tables. `CREATED_BY` is the EBS `USER_ID` of the logged-in user.
   A posted invoice cannot be changed, read again, converted again or deleted in the app.
 - **Backups.** Back up `storage/` (it is the app's record of what was read, corrected and posted).
-- **Logs.** `logs/app.log`; every successful post is written there with its `INVOICE_ID`.
+- **Logs.** `logs/app.log`; every successful post is written there with its `SC_ID`.

@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}Login{% endblock %}
+{% block page_name %}login{% endblock %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ root_path }}/static/css/login.css?v={{ static_version }}">
+{% endblock %}
+
+{% block content %}
+<section class="card login-card" aria-labelledby="login-title">
+    <div class="card__header">
+        <h1 class="card__title" id="login-title">
+            <svg class="icon" aria-hidden="true"><use href="#i-scan"></use></svg>Login
+        </h1>
+    </div>
+
+    <div class="card__body login-form">
+        {% if error %}
+        <div class="alert alert--error" role="alert">
+            <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>{{ error }}
+        </div>
+        {% endif %}
+
+        {% if not user %}
+        <form class="login-form" method="post" action="{{ root_path }}/login">
+            <p class="text-muted">Use your Oracle EBS username and password.</p>
+            <div>
+                <label class="login-form__label" for="username">Username</label>
+                <input class="form-input" type="text" id="username" name="username"
+                       autocomplete="username" required autofocus>
+            </div>
+            <div>
+                <label class="login-form__label" for="password">Password</label>
+                <input class="form-input" type="password" id="password" name="password"
+                       autocomplete="current-password" required>
+            </div>
+            <button type="submit" class="button button--primary button--lg button--block">
+                <span>Login</span>
+                <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+            </button>
+        </form>
+
+        {% else %}
+        <p class="text-muted">Logged in as <strong>{{ user.username }}</strong></p>
+
+        {% if responsibilities %}
+        <form class="login-form" method="post" action="{{ root_path }}/responsibility">
+            <div>
+                <label class="login-form__label" for="choice">Responsibility</label>
+                <select class="form-input" id="choice" name="choice" required autofocus>
+                    <option value="">Select...</option>
+                    {% for item in responsibilities %}
+                    <option value="{{ item.choice }}">{{ item.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <button type="submit" class="button button--primary button--lg button--block">Enter</button>
+        </form>
+        {% elif not error %}
+        <div class="alert alert--warning">You have no active responsibility in Oracle EBS.</div>
+        {% endif %}
+
+        <form method="post" action="{{ root_path }}/logout">
+            <button type="submit" class="button button--ghost button--block">Use another user</button>
+        </form>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

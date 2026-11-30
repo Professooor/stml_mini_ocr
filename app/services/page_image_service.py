@@ -3,7 +3,6 @@ from app.services import document_metadata_service, storage_service
 
 
 def get_page_image_path(document_id, page_number):
-    """Return the PNG path of one page, after checking the page exists."""
     metadata = document_metadata_service.read_metadata(document_id)
     page_count = metadata.get("page_count", 0)
 

@@ -1,13 +1,4 @@
-/* ==========================================================================
-   upload.js - Upload page
-   Select one document (drag and drop or browse), choose the PDF DPI,
-   upload it, follow page conversion and OCR live, then open the review.
-
-   The steps, in the order of this file:
-     check the file and DPI -> show the selected file -> upload (with %) ->
-     convert the pages -> start OCR -> ask for the OCR progress until it is done.
-   Uses shared helpers from base.js (window.App).
-   ========================================================================== */
+/* ---------------- upload.js - Upload page ---------------- */
 (function () {
     "use strict";
 
@@ -67,20 +58,17 @@
         thumbs: {}
     };
 
-    /* ---------------- Validation (same rules as the backend) ---------------- */
+    /* ---------------- Validation ---------------- */
 
-    /** File extension in lower case, including the dot. */
     function getExtension(filename) {
         var index = filename.lastIndexOf(".");
         return index === -1 ? "" : filename.slice(index).toLowerCase();
     }
 
-    /** True when the selected file is a PDF. */
     function isPdf(file) {
         return Boolean(file) && getExtension(file.name) === ".pdf";
     }
 
-    /** Check the DPI field. Returns an error text, or "" when the value is valid. The server checks it again. */
     function validateDpi(rawValue) {
         var text = String(rawValue).trim();
         var message = "DPI must be a whole number from " + rules.minDpi + " to " + rules.maxDpi + ".";
@@ -94,7 +82,6 @@
         return { dpi: dpi };
     }
 
-    /** Check the file type of the selected file. Returns an error text, or "" when it is valid. */
     function validateFile(file) {
         if (!file) {
             return "Please select a document to upload.";
@@ -114,7 +101,6 @@
 
     /* ---------------- File selection ---------------- */
 
-    /** Remember the selected file and update the screen. */
     function selectFile(file) {
         App.clearMessage(uploadMessage);
         var error = validateFile(file);
@@ -131,7 +117,6 @@
         playFileLoader(file);
     }
 
-    /** Fill the ring from 0 to 100% for the newly selected file, then show its details. */
     function playFileLoader(file) {
         var token = ++fileLoaderToken;
         var duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1100;
@@ -163,7 +148,6 @@
         requestAnimationFrame(frame);
     }
 
-    /** Forget the selected file and reset the form. */
     function clearFile() {
         fileLoaderToken++;
         fileLoader.hidden = true;
@@ -174,7 +158,6 @@
         fileInput.focus();
     }
 
-    /** Show the name, size and type of the selected file. */
     function renderFilePreview() {
         var file = state.file;
         dropzone.hidden = Boolean(file);
@@ -194,7 +177,6 @@
 
     /* ---------------- DPI ---------------- */
 
-    /** Enable the DPI field for PDF files only (images have no DPI setting). */
     function updateDpiAvailability() {
         var applies = !state.file || isPdf(state.file);
         dpiField.classList.toggle("is-disabled", !applies);
@@ -209,7 +191,6 @@
         updateDpiDisplay();
     }
 
-    /** Check the DPI value and show the estimated image size and quality (or the error). */
     function updateDpiDisplay() {
         var check = validateDpi(dpiInput.value);
         dpiInput.classList.toggle("is-invalid", Boolean(check.error));
@@ -222,7 +203,7 @@
         }
         var dpi = check.dpi;
         markPreset(dpi);
-        var level = dpi < 100 ? "fast" : dpi < 200 ? "balanced" : "sharp";
+        var level = dpi < 250 ? "fast" : dpi < 400 ? "balanced" : "sharp";
         dpiQuality.setAttribute("data-level", level);
         dpiQuality.textContent = {
             fast: "Fast · lighter images",
@@ -243,7 +224,6 @@
         }
     }
 
-    /** Highlight the DPI preset button that matches the value. */
     function markPreset(dpi) {
         dpiPresets.forEach(function (button) {
             var active = Number(button.getAttribute("data-dpi-preset")) === dpi;
@@ -254,13 +234,11 @@
 
     /* ---------------- Drag and drop ---------------- */
 
-    /** True when a drag event carries files (and not, for example, selected text). */
     function hasFiles(event) {
         var types = event.dataTransfer ? event.dataTransfer.types : [];
         return Array.prototype.indexOf.call(types, "Files") !== -1;
     }
 
-    // The whole form accepts dropped files, so a new file can replace the selected one.
     function handleDragOver(event) {
         if (!hasFiles(event) || state.busy) {
             return;
@@ -270,14 +248,12 @@
         form.classList.add("is-dragover");
     }
 
-    /** Remove the drop highlight when the file is dragged away. */
     function handleDragLeave(event) {
         if (!form.contains(event.relatedTarget)) {
             form.classList.remove("is-dragover");
         }
     }
 
-    /** Take the dropped file. */
     function handleDrop(event) {
         event.preventDefault();
         form.classList.remove("is-dragover");
@@ -296,7 +272,6 @@
 
     /* ---------------- Processing panel ---------------- */
 
-    /** Set the status badge of the processing panel. */
     function setStatus(status, label) {
         processingStatus.textContent = "";
         if (status) {
@@ -308,7 +283,6 @@
         }
     }
 
-    /** Update one step (upload, conversion, OCR) of the progress list. */
     function setStep(name, stepState, text) {
         var step = panel.querySelector('[data-step="' + name + '"]');
         var marker = step.querySelector(".timeline__marker");
@@ -336,7 +310,6 @@
         textElement.textContent = text || textElement.getAttribute("data-original");
     }
 
-    /** Return the processing panel to its starting state. */
     function resetPanel() {
         ["upload", "convert", "ocr", "review"].forEach(function (name) { setStep(name, null); });
         uploadProgress.hidden = true;
@@ -351,7 +324,6 @@
         setStatus(null);
     }
 
-    /** Disable or enable the form while a document is being processed. */
     function setBusy(busy) {
         state.busy = busy;
         uploadButton.disabled = busy;
@@ -362,11 +334,9 @@
         updateDpiAvailability();
     }
 
-    /** Show the details of the uploaded document. */
     function showSummary(details) {
         App.fillFields(summary, {
             original_filename: details.original_filename,
-            reference_number: details.reference_no || "-",
             document_id: details.document_id,
             page_count: details.page_count,
             dpi: details.dpi ? details.dpi + " DPI" : "Original",
@@ -377,12 +347,10 @@
         reviewLink.href = App.url("/review/" + encodeURIComponent(details.document_id));
     }
 
-    /** Update the elapsed-time counter. */
     function updateElapsed() {
         App.fillFields(summary, { elapsed: App.formatSeconds((Date.now() - state.startedAt) / 1000) });
     }
 
-    /** Draw one small box per page to show conversion and OCR progress. */
     function renderPageStrip(pages) {
         pageStrip.textContent = "";
         state.thumbs = {};
@@ -405,7 +373,6 @@
         }
     }
 
-    /** Colour every page box by its OCR state: running (spinner), completed (tick), failed (x) or pending. */
     function updatePageStrip(ocr) {
         Object.keys(state.thumbs).forEach(function (key) {
             var number = Number(key);
@@ -436,7 +403,6 @@
         });
     }
 
-    /** Show the OCR progress: the page being read and how many are finished. */
     function showOcrProgress(ocr) {
         var percent = ocr.total ? Math.round((ocr.done / ocr.total) * 100) : 0;
         ocrProgress.hidden = false;
@@ -455,7 +421,6 @@
         updateElapsed();
     }
 
-    /** OCR is finished: show the result and the button that opens the review. */
     function finishOcr(ocr) {
         setBusy(false);
         updatePageStrip(ocr);
@@ -481,7 +446,6 @@
         reviewLink.focus({ preventScroll: true });
     }
 
-    /** Mark a step as failed and show the error message. */
     function failProcessing(step, message) {
         setBusy(false);
         setStep(step, "failed", message);
@@ -492,7 +456,6 @@
 
     /* ---------------- Talking to the server ---------------- */
 
-    /** The OCR progress of a document: { status, total, done }. status: queued | running | completed | failed */
     async function fetchOcrStatus(documentId) {
         var progress = await App.apiRequest("/api/documents/" + encodeURIComponent(documentId) + "/ocr");
         var names = { done: "completed", failed: "failed", queued: "queued", running: "running" };
@@ -504,10 +467,9 @@
         };
     }
 
-    /** Ask for the OCR progress every few seconds until OCR is finished. */
     async function pollOcrStatus(documentId) {
         if (state.documentId !== documentId) {
-            return;   // A newer upload started.
+            return;
         }
         var ocr;
         try {
@@ -525,18 +487,17 @@
         }
     }
 
-    /** Upload the file, then turn the PDF pages into pictures. Returns the converted document. */
     async function uploadDocument(formData, onProgress) {
         var dpi = formData.get("dpi");
         formData.delete("dpi");
         var uploaded = await sendFile(formData, onProgress);
+        var query = dpi ? "?dpi=" + encodeURIComponent(dpi) : "";
         return App.apiRequest(
-            "/api/documents/" + encodeURIComponent(uploaded.document_id) + "/convert?dpi=" + encodeURIComponent(dpi),
+            "/api/documents/" + encodeURIComponent(uploaded.document_id) + "/convert" + query,
             { method: "POST" }
         );
     }
 
-    /** POST the form with XMLHttpRequest so the upload percentage can be shown. */
     function sendFile(formData, onProgress) {
         return new Promise(function (resolve, reject) {
             var request = new XMLHttpRequest();
@@ -567,7 +528,6 @@
         });
     }
 
-    /** Upload the document, then follow conversion and OCR until they are finished. */
     async function handleSubmit(event) {
         event.preventDefault();
         if (state.busy) {
@@ -690,7 +650,6 @@
     form.addEventListener("dragleave", handleDragLeave);
     form.addEventListener("drop", handleDrop);
 
-    // A file dropped outside the form must not make the browser leave the page.
     window.addEventListener("dragover", function (event) {
         if (hasFiles(event)) {
             event.preventDefault();

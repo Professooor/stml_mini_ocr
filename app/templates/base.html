@@ -7,9 +7,6 @@
     <meta name="description" content="Upload documents, convert PDF pages to images and review PaddleOCR results page by page.">
     <title>{% block title %}{{ app_name }}{% endblock %} | {{ app_name }}</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%231e3a8a'/%3E%3Cpath d='M11 8h7l5 5v10a1 1 0 0 1-1 1H11a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z' fill='none' stroke='white' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M13 16h6M13 20h4' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
-    <!-- Sets light or dark mode before the page is drawn, so there is no flash of the wrong theme.
-         It uses the saved choice, otherwise the operating system setting.
-         This is the one inline script on purpose: it must run before the page appears. -->
     <script>
         (function () {
             var theme = null;
@@ -20,7 +17,6 @@
             document.documentElement.setAttribute("data-theme", theme);
         })();
     </script>
-    <!-- Shared styles first, then the page's own styles. -->
     <link rel="stylesheet" href="{{ root_path }}/static/css/base.css?v={{ static_version }}">
     {% block page_css %}{% endblock %}
 </head>
@@ -29,8 +25,6 @@
     data-page="{% block page_name %}{% endblock %}"
     data-root-path="{{ root_path }}">
 
-    <!-- Icon library. Every icon on every page comes from here.
-         To show one: <svg class="icon" aria-hidden="true"><use href="#i-name"></use></svg> -->
     <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
         <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
         <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></symbol>
@@ -67,11 +61,12 @@
         <symbol id="i-columns" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></symbol>
         <symbol id="i-pointer" viewBox="0 0 24 24"><path d="m4 3 7 17 2.5-7.5L21 10z"/></symbol>
         <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z"/></symbol>
+        <symbol id="i-match" viewBox="0 0 24 24"><path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4"/></symbol>
+        <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
     </svg>
 
     <a class="skip-link" href="#main-content">Skip to content</a>
 
-    <!-- Top navigation bar: brand, page links and the theme button. -->
     <header class="app-header">
         <div class="app-header__inner">
             <a class="brand" href="{{ root_path }}/">
@@ -84,7 +79,6 @@
                 </span>
             </a>
 
-            <!-- Page links (base.js marks the current page using data-nav) -->
             <nav class="app-nav" aria-label="Main navigation">
                 <a class="app-nav__link" href="{{ root_path }}/" data-nav="upload">
                     <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>
@@ -94,9 +88,28 @@
                     <svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg>
                     <span class="app-nav__label">Review Queue</span>
                 </a>
+                <a class="app-nav__link" href="{{ root_path }}/matching" data-nav="matching">
+                    <svg class="icon" aria-hidden="true"><use href="#i-match"></use></svg>
+                    <span class="app-nav__label">Matching</span>
+                </a>
             </nav>
 
-            <!-- Light / dark / system theme button (base.js changes its icon and label) -->
+            {% if request.state.user %}
+            {% set responsibility = request.state.user.responsibility %}
+            {% if responsibility %}
+            <a class="app-user" href="{{ root_path }}/login" title="Change responsibility">
+                <span class="app-user__name">{{ request.state.user.username }}</span>
+                <span class="app-user__resp"><span class="app-user__resp-name">{{ responsibility.name }} &middot; </span><span class="app-user__org">{{ responsibility.org_code }} - {{ responsibility.org_name }}</span></span>
+            </a>
+            {% endif %}
+            <form class="app-logout-form" method="post" action="{{ root_path }}/logout">
+                <button type="submit" class="app-logout" aria-label="Logout" title="Logout">
+                    <svg class="icon" aria-hidden="true"><use href="#i-logout"></use></svg>
+                    <span class="app-logout__text">Logout</span>
+                </button>
+            </form>
+            {% endif %}
+
             <button type="button" class="theme-switch" data-theme-switch
                     aria-label="Colour theme: follows the system" title="Colour theme: follows the system">
                 <svg class="icon" aria-hidden="true"><use href="#i-monitor"></use></svg>
@@ -118,10 +131,8 @@
         </div>
     </footer>
 
-    <!-- Toast notifications (filled by base.js). -->
     <div class="toast-region" data-toast-region aria-live="polite" aria-atomic="false"></div>
 
-    <!-- Shared script first (defines window.App), then the page's own script. -->
     <script src="{{ root_path }}/static/js/base.js?v={{ static_version }}"></script>
     {% block page_js %}{% endblock %}
 </body>

@@ -1,8 +1,5 @@
-/* ==========================================================================
-   review.css - styles for the Review page only
-   (document list and the invoice review workspace)
-   ========================================================================== */
-/* ======================= Document list ======================= */
+/* ---------- review.css - styles for the Review page only ---------- */
+/* ---------- Document list ---------- */
 .list-toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -181,8 +178,7 @@
     height: 20px;
 }
 
-/* ======================= Workspace layout ======================= */
-/* The invoice review fills the window below the navigation bar, like a desktop app. */
+/* ---------- Workspace layout ---------- */
 @media (min-width: 1001px) {
     body.is-workspace {
         height: 100vh;
@@ -222,7 +218,7 @@
     min-height: 560px;
 }
 
-/* ======================= Left: invoice pages ======================= */
+/* ---------- Left ---------- */
 .viewer-pane {
     display: flex;
     flex-direction: column;
@@ -535,7 +531,6 @@
     color: var(--text);
 }
 
-/* Text boxes drawn over the page */
 .ocr-overlay {
     position: absolute;
     inset: 0;
@@ -549,8 +544,6 @@
     display: none;
 }
 
-/* With the text boxes switched off, they still appear while a field is selected,
-   so the text on the page can be clicked to fill the field. */
 .pick-mode .ocr-overlay.is-hidden {
     display: block;
 }
@@ -577,7 +570,6 @@
     stroke-width: 2.4;
 }
 
-/* The line a field was read from while that field is selected */
 .ocr-box.is-source {
     fill: rgba(5, 150, 105, 0.22);
     stroke: #059669;
@@ -588,7 +580,7 @@
     cursor: copy;
 }
 
-/* ======================= Divider ======================= */
+/* ---------- Divider ---------- */
 .splitter {
     position: relative;
     cursor: col-resize;
@@ -626,7 +618,7 @@ body.is-resizing .viewer__canvas {
     pointer-events: none;
 }
 
-/* ======================= Right: form pane ======================= */
+/* ---------- Right ---------- */
 .form-pane {
     display: flex;
     flex-direction: column;
@@ -850,7 +842,6 @@ body.is-resizing .viewer__canvas {
     line-height: 1.4;
 }
 
-/* No space is kept under a field while its note is empty. */
 .field__note:empty {
     display: none;
 }
@@ -1027,7 +1018,6 @@ select.form-input {
     cursor: not-allowed;
 }
 
-/* Hidden columns (Edit Columns) */
 .line-table.hide-quantity [data-col="quantity"],
 .line-table.hide-rate [data-col="rate"] {
     display: none;
@@ -1054,7 +1044,7 @@ select.form-input {
     margin-left: auto;
 }
 
-/* ======================= OCR text tab ======================= */
+/* ---------- OCR text tab ---------- */
 .ocr-head {
     display: flex;
     align-items: center;
@@ -1205,7 +1195,7 @@ select.form-input {
     padding: 6px 0;
 }
 
-/* ======================= Responsive ======================= */
+/* ---------- Responsive ---------- */
 @media (max-width: 1280px) {
     .form-grid--three {
         grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1277,12 +1267,17 @@ select.form-input {
         display: none;
     }
 
+    .doc-table th:nth-child(3),
+    .doc-table td:nth-child(3) {
+    display: none;
+    }
+
     .doc-row__name {
         max-width: 52vw;
     }
 }
 
-/* ======================= Compact form ======================= */
+/* ---------- Compact form ---------- */
 .form-pane .form-input {
     min-height: 34px;
     padding: 6px 10px;
@@ -1367,8 +1362,7 @@ select.form-input {
     font-size: 12.5px;
 }
 
-/* ======================= Compact workspace ======================= */
-/* Viewer toolbar */
+/* ---------- Compact workspace ---------- */
 .viewer-pane__toolbar {
     gap: 6px 10px;
     padding: 6px 10px;
@@ -1409,7 +1403,6 @@ select.form-input {
     font-size: 12.5px;
 }
 
-/* Thumbnails */
 .thumbs {
     width: 88px;
 }
@@ -1428,7 +1421,6 @@ select.form-input {
     font-size: 11px;
 }
 
-/* Page canvas and hint */
 .viewer__canvas {
     padding: 16px;
 }
@@ -1439,7 +1431,6 @@ select.form-input {
     font-size: 11.5px;
 }
 
-/* Form header and footer */
 .form-pane__header {
     padding: 12px 20px 6px;
 }
@@ -1471,12 +1462,11 @@ select.form-input {
     font-size: 13px;
 }
 
-/* Line items heading */
 .form-pane .line-items__title {
     font-size: 14px;
 }
 
-/* ======================= Form sections and wide line table ======================= */
+/* ---------- Form sections and wide line table ---------- */
 .form-section {
     display: flex;
     align-items: center;
@@ -1539,7 +1529,6 @@ select.form-input {
     font-variant-numeric: tabular-nums;
 }
 
-/* Hidden columns (Edit Columns) */
 .line-table.hide-hs_code [data-col="hs_code"],
 .line-table.hide-uom [data-col="uom"],
 .line-table.hide-tax_rate [data-col="tax_rate"],
@@ -1554,9 +1543,7 @@ select.form-input {
     overflow-y: auto;
 }
 
-/* ---------- Invoice loading animation ----------
-   While an invoice is being read: a running bar under the invoice bar,
-   a small spinner before "Invoice X of Y", and a shimmer over the form fields. */
+/* ---------- Invoice loading animation ---------- */
 .invoice-bar {
     position: relative;
     overflow: hidden;
@@ -1624,13 +1611,12 @@ select.form-input {
     }
 }
 
-/* Form holds another page's invoice (load failed): locked until it is loaded again. */
 .invoice-form.is-stale {
     opacity: 0.45;
     pointer-events: none;
 }
 
-/* ---------- Post to database ---------- */
+/* ---------- Post to matching ---------- */
 .button--success {
     border-color: var(--success);
     background: var(--success);
@@ -1647,7 +1633,6 @@ select.form-input {
     cursor: not-allowed;
 }
 
-/* A posted invoice is read-only: same values as the database copy. */
 #panel-details.is-posted .invoice-form,
 #panel-details.is-posted .line-items tbody,
 #panel-details.is-posted #delete-lines,
@@ -1668,7 +1653,7 @@ select.form-input {
     opacity: 0.45;
 }
 
-/* ---------- Document bar: invoice counts + "Post all saved" ---------- */
+/* ---------- Document bar ---------- */
 .doc-bar {
     display: flex;
     flex-wrap: wrap;
@@ -1752,9 +1737,14 @@ select.form-input {
     opacity: 0.5;
 }
 
-/* Touch screens have no hover: always show the delete button. */
 @media (hover: none) {
     .doc-row__delete {
         opacity: 1;
     }
+}
+
+.line-table td.line-table__po {
+    padding: 3px 10px;
+    color: var(--text-2);
+    white-space: nowrap;
 }

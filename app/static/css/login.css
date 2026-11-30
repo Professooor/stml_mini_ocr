@@ -1,0 +1,25 @@
+.login-card {
+    width: 100%;
+    max-width: 420px;
+    margin: 48px auto;
+}
+
+.login-form {
+    display: grid;
+    gap: 18px;
+}
+
+.login-form__label {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--text-2);
+    font-weight: 600;
+}
+
+.login-form .form-input {
+    width: 100%;
+}
+
+.app-nav {
+    visibility: hidden;
+}

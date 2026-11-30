@@ -16,7 +16,7 @@ MODELS_READY = (config.OCR_MODEL_DIR / f"{config.OCR_DET_MODEL}_onnx").exists()
 def test_real_ocr_reads_a_bill(client):
     document_id = upload_pdf(client, [["ABC TRADERS LIMITED", "Invoice No: INV-2002", "Date: 13/07/2026",
                                        "Grand Total: PKR 2,500.00"]])
-    assert client.post(f"/api/documents/{document_id}/convert?dpi=150").status_code == 200
+    assert client.post(f"/api/documents/{document_id}/convert?dpi=200").status_code == 200
     assert client.post(f"/api/documents/{document_id}/ocr").status_code == 200
 
     for _ in range(120):                                  # wait up to 2 minutes for the OCR worker

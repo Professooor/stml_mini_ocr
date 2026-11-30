@@ -11,7 +11,6 @@
 <h1 class="visually-hidden">Upload a document</h1>
 
 <div class="upload-layout">
-    <!-- Left: file selection and settings -->
     <section class="card upload-card" aria-labelledby="upload-card-title">
         <div class="card__header">
             <h2 class="card__title" id="upload-card-title">
@@ -26,7 +25,6 @@
 
             <section class="form-section" aria-labelledby="section-document">
                 <h3 class="form-section__label" id="section-document">Document</h3>
-            <!-- Drop zone. The real file input stays focusable for keyboard users. -->
             <div class="dropzone" id="dropzone">
                 <input class="dropzone__input" type="file" id="document-file" name="file"
                        accept="{{ allowed_extensions | join(',') }}">
@@ -47,7 +45,6 @@
                 </label>
             </div>
 
-            <!-- Short "file received" animation shown right after a drop or browse -->
             <div class="file-loader" id="file-loader" role="status" aria-live="polite" hidden>
                 <div class="busy-overlay__ring file-loader__ring">
                     <svg class="busy-overlay__arc" viewBox="0 0 100 100" aria-hidden="true">
@@ -60,7 +57,6 @@
                 <p class="file-loader__name" id="file-loader-name"></p>
             </div>
 
-            <!-- Selected file -->
             <div class="file-preview" id="file-preview" hidden>
                 <span class="file-preview__icon" id="file-preview-icon" aria-hidden="true"></span>
                 <div class="file-preview__body">
@@ -76,7 +72,6 @@
 
             <section class="form-section" aria-labelledby="section-quality">
                 <h3 class="form-section__label" id="section-quality">Conversion quality</h3>
-            <!-- DPI -->
             <div class="dpi-field" id="dpi-field">
                 <div class="dpi-field__header">
                     <div class="dpi-field__heading">
@@ -123,7 +118,6 @@
         </form>
     </section>
 
-    <!-- Right: processing timeline and result -->
     <section class="card progress-card" id="processing-panel" aria-labelledby="processing-title" aria-live="polite">
         <div class="card__header">
             <h2 class="card__title" id="processing-title">
@@ -178,7 +172,6 @@
                     <div class="result__item"><dt>Pages</dt><dd data-field="page_count"></dd></div>
                     <div class="result__item"><dt>DPI</dt><dd data-field="dpi"></dd></div>
                     <div class="result__item"><dt>Total time</dt><dd data-field="elapsed"></dd></div>
-                    <div class="result__item result__item--wide"><dt>Reference No.</dt><dd data-field="reference_number" class="text-mono"></dd></div>
                     <div class="result__item result__item--wide"><dt>Document ID</dt><dd data-field="document_id" class="text-mono"></dd></div>
                 </dl>
                 <div class="page-strip" id="page-strip" aria-label="Page images"></div>

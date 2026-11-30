@@ -11,7 +11,6 @@ logger = logging.getLogger(__name__)
 
 
 def error_response(status_code, code, message, details=None):
-    """Build our standard error JSON in one place."""
     return JSONResponse(
         status_code=status_code,
         content={"success": False,
@@ -20,8 +19,6 @@ def error_response(status_code, code, message, details=None):
 
 
 def register_error_handlers(app):
-    """Attach our error handlers to the app."""
-
     @app.exception_handler(ServiceError)
     def handle_service_error(request: Request, exc: ServiceError):
         return error_response(exc.status_code, exc.code, exc.message, exc.details)

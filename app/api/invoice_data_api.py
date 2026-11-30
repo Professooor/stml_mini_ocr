@@ -8,10 +8,9 @@ router = APIRouter(prefix="/api/documents", tags=["invoice data"])
 
 
 class InvoiceUpdate(BaseModel):
-    """The JSON body the browser sends when the user saves an invoice."""
     values: dict[str, str | None]
     status: str = "draft"
-    line_items: list[dict] | None = None      # None = keep the line items as they are
+    line_items: list[dict] | None = None
 
 
 @router.get("/{document_id}/invoice-data")
