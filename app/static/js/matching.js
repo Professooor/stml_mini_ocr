@@ -34,26 +34,32 @@
         return String(text || "").trim().replace(/\s+/g, " ").toLowerCase();
     }
 
-    function findRow(invoice, key) {
-        for (var i = 0; i < invoice.header.length; i++) {
-            if (invoice.header[i].key === key) {
-                return invoice.header[i];
+    function textOf(value) {
+        if (value === null || value === undefined) {
+            return "";
+        }
+        return String(value);
+    }
+
+    function findItem(list, key, value) {
+        for (var i = 0; i < list.length; i++) {
+            if (list[i][key] === value) {
+                return list[i];
             }
         }
         return null;
+    }
+
+    function findRow(invoice, key) {
+        return findItem(invoice.header, "key", key);
     }
 
     function findLineColumn(key) {
-        for (var i = 0; i < LINE_COLUMNS.length; i++) {
-            if (LINE_COLUMNS[i].key === key) {
-                return LINE_COLUMNS[i];
-            }
-        }
-        return null;
+        return findItem(LINE_COLUMNS, "key", key);
     }
 
     function toNumber(value) {
-        var text = String(value === null || value === undefined ? "" : value).replace(/,/g, "").trim();
+        var text = textOf(value).replace(/,/g, "").trim();
         if (text === "" || isNaN(Number(text))) {
             return null;
         }
@@ -224,16 +230,14 @@
         var supplierRow = findRow(invoice, "supplier");
         var siteRow = findRow(invoice, "site");
         siteRow.lov = [];
-        for (var i = 0; i < supplierRow.lov.length; i++) {
-            var supplier = supplierRow.lov[i];
-            if (supplier.vendor_name === supplierRow.ebs) {
-                var sites = await App.apiRequest("/api/matching/suppliers/" + supplier.vendor_id + "/sites");
-                if (supplierRow.ebs === supplier.vendor_name) {
-                    siteRow.lov = sites;
-                    showSiteAddress(invoice);
-                }
-                return;
-            }
+        var supplier = findItem(supplierRow.lov, "vendor_name", supplierRow.ebs);
+        if (!supplier) {
+            return;
+        }
+        var sites = await App.apiRequest("/api/matching/suppliers/" + supplier.vendor_id + "/sites");
+        if (supplierRow.ebs === supplier.vendor_name) {
+            siteRow.lov = sites;
+            showSiteAddress(invoice);
         }
     }
 
@@ -255,13 +259,8 @@
 
     function showSiteAddress(invoice) {
         var siteRow = findRow(invoice, "site");
-        var addressRow = findRow(invoice, "address");
-        addressRow.ebs = "";
-        for (var i = 0; i < siteRow.lov.length; i++) {
-            if (siteRow.lov[i].vendor_site_code === siteRow.ebs) {
-                addressRow.ebs = siteRow.lov[i].address_line1 || "";
-            }
-        }
+        var site = findItem(siteRow.lov, "vendor_site_code", siteRow.ebs);
+        findRow(invoice, "address").ebs = site ? (site.address_line1 || "") : "";
     }
 
     function fillFromSupplier(invoice, supplier) {
@@ -346,13 +345,11 @@
         if (invoice.ebs_currency_code || scanned === "" || scanned === currencyRow.ebs) {
             return false;
         }
-        for (var i = 0; i < currencyRow.lov.length; i++) {
-            if (currencyRow.lov[i].currency_code === scanned) {
-                currencyRow.ebs = scanned;
-                return true;
-            }
+        if (!findItem(currencyRow.lov, "currency_code", scanned)) {
+            return false;
         }
-        return false;
+        currencyRow.ebs = scanned;
+        return true;
     }
 
     /* ---------------- 5. Lines ---------------- */
@@ -360,22 +357,12 @@
     function chosenSupplierAndSite(invoice) {
         var supplierRow = findRow(invoice, "supplier");
         var siteRow = findRow(invoice, "site");
-        var vendorId = null;
-        var vendorSiteId = null;
-        supplierRow.lov.forEach(function (supplier) {
-            if (supplier.vendor_name === supplierRow.ebs) {
-                vendorId = supplier.vendor_id;
-            }
-        });
-        siteRow.lov.forEach(function (site) {
-            if (site.vendor_site_code === siteRow.ebs) {
-                vendorSiteId = site.vendor_site_id;
-            }
-        });
-        if (vendorId === null || vendorSiteId === null) {
+        var supplier = findItem(supplierRow.lov, "vendor_name", supplierRow.ebs);
+        var site = findItem(siteRow.lov, "vendor_site_code", siteRow.ebs);
+        if (!supplier || !site) {
             return null;
         }
-        return { vendorId: vendorId, vendorSiteId: vendorSiteId };
+        return { vendorId: supplier.vendor_id, vendorSiteId: site.vendor_site_id };
     }
 
     async function loadPos(invoice) {
@@ -405,33 +392,43 @@
     async function prepareLines(invoice) {
         for (var i = 0; i < invoice.lines.length; i++) {
             var line = invoice.lines[i];
-            line.poRow = { key: "po", label: "EBS PO Number, line " + line.sc_line_no,
-                ebs: String(line.ebs_po_number || ""), lov: invoice.pos, lovColumns: PO_LOV_COLUMNS, line: line };
-            line.poLineRow = { key: "po_line", label: "EBS PO Line Number, line " + line.sc_line_no,
-                ebs: "", lov: [], lovColumns: PO_LINE_LOV_COLUMNS, valueKey: "po_line_number", line: line };
-            line.grnRow = { key: "grn", label: "EBS GRN Number, line " + line.sc_line_no,
-                ebs: String(line.ebs_grn_number || ""), lov: [], lovColumns: GRN_LOV_COLUMNS, line: line };
-            if (line.ebs_po_header_id && line.ebs_po_line_id) {
-                line.grnRow.lov = await loadGrns(invoice, line.ebs_po_header_id, line.ebs_po_line_id);
-                matchGrn(line);
-            }
-            line.ebs_item_code = "";
-            line.ebs_item_description = "";
-            line.ebs_po_quantity = null;
-            if (line.ebs_po_header_id) {
-                line.poLineRow.lov = await loadPoLines(invoice, line.ebs_po_header_id);
-                line.poLineRow.lov.forEach(function (poLine) {
-                    if (poLine.po_line_id === line.ebs_po_line_id) {
-                        line.ebs_item_code = poLine.item_code || "";
-                        line.ebs_po_quantity = poLine.po_quantity;
-                        line.ebs_item_description = poLine.item_description || "";
-                        line.poLineRow.ebs = String(poLine.po_line_number);
-                    }
-                });
-            }
+            addLovRows(invoice, line);
+            await showSavedChoices(invoice, line);
             await fillPoFromScan(invoice, line);
             await matchPoLine(invoice, line);
         }
+    }
+
+    function addLovRows(invoice, line) {
+        line.poRow = { key: "po", label: "EBS PO Number, line " + line.sc_line_no,
+            ebs: String(line.ebs_po_number || ""), lov: invoice.pos, lovColumns: PO_LOV_COLUMNS, line: line };
+        line.poLineRow = { key: "po_line", label: "EBS PO Line Number, line " + line.sc_line_no,
+            ebs: "", lov: [], lovColumns: PO_LINE_LOV_COLUMNS, valueKey: "po_line_number", line: line };
+        line.grnRow = { key: "grn", label: "EBS GRN Number, line " + line.sc_line_no,
+            ebs: String(line.ebs_grn_number || ""), lov: [], lovColumns: GRN_LOV_COLUMNS, line: line };
+    }
+
+    async function showSavedChoices(invoice, line) {
+        if (line.ebs_po_header_id && line.ebs_po_line_id) {
+            line.grnRow.lov = await loadGrns(invoice, line.ebs_po_header_id, line.ebs_po_line_id);
+            matchGrn(line);
+        }
+        showPoLineDetails(line, null);
+        if (!line.ebs_po_header_id) {
+            return;
+        }
+        line.poLineRow.lov = await loadPoLines(invoice, line.ebs_po_header_id);
+        var poLine = findItem(line.poLineRow.lov, "po_line_id", line.ebs_po_line_id);
+        if (poLine) {
+            showPoLineDetails(line, poLine);
+            line.poLineRow.ebs = String(poLine.po_line_number);
+        }
+    }
+
+    function showPoLineDetails(line, poLine) {
+        line.ebs_item_code = poLine ? (poLine.item_code || "") : "";
+        line.ebs_item_description = poLine ? (poLine.item_description || "") : "";
+        line.ebs_po_quantity = poLine ? poLine.po_quantity : null;
     }
 
     function wordsOf(text) {
@@ -521,9 +518,7 @@
         line.ebs_po_line_number = poLine ? poLine.po_line_number : null;
         line.ebs_inventory_item_id = poLine ? poLine.inventory_item_id : null;
         line.ebs_po_uom = poLine ? poLine.po_uom : null;
-        line.ebs_item_code = poLine ? (poLine.item_code || "") : "";
-        line.ebs_po_quantity = poLine ? poLine.po_quantity : null;
-        line.ebs_item_description = poLine ? (poLine.item_description || "") : "";
+        showPoLineDetails(line, poLine);
         line.poLineRow.ebs = poLine ? String(poLine.po_line_number) : "";
         fillFromGrn(line, null);
         line.grnRow.lov = [];
@@ -616,32 +611,37 @@
 
     function checkRow(invoice, row) {
         var scan = row.scanValue;
-        if (!row.compare || scan === null || scan === undefined || String(scan).trim() === "" || row.ebs === "") {
+        if (!row.compare || textOf(scan).trim() === "" || row.ebs === "") {
             return null;
         }
         if (row.compare === "supplier") {
-            var scanNtn = digitsOnly(invoice.sc_ntn);
-            if (scanNtn !== "" && scanNtn === digitsOnly(findRow(invoice, "ntn").ebs)) {
-                return { state: "ok", reason: "Same NTN as the scan" };
-            }
-            if (companyName(scan) === companyName(row.ebs)) {
-                return { state: "ok", reason: "Same name as the scan" };
-            }
-            return { state: "stop", reason: "Name and NTN differ" };
+            return checkSupplier(invoice, row);
         }
-
-        var same = false;
-        if (row.compare === "digits") {
-            same = digitsOnly(scan) === digitsOnly(row.ebs);
-        } else if (row.compare === "money") {
-            same = Math.abs(Number(scan) - Number(row.ebs)) < 0.005;
-        } else {
-            same = plainName(scan) === plainName(row.ebs);
-        }
-        if (same) {
+        if (isSameValue(row.compare, scan, row.ebs)) {
             return { state: "ok", reason: "Same as the scan" };
         }
         return { state: "stop", reason: "Scan: " + row.scan };
+    }
+
+    function checkSupplier(invoice, row) {
+        var scanNtn = digitsOnly(invoice.sc_ntn);
+        if (scanNtn !== "" && scanNtn === digitsOnly(findRow(invoice, "ntn").ebs)) {
+            return { state: "ok", reason: "Same NTN as the scan" };
+        }
+        if (companyName(row.scanValue) === companyName(row.ebs)) {
+            return { state: "ok", reason: "Same name as the scan" };
+        }
+        return { state: "stop", reason: "Name and NTN differ" };
+    }
+
+    function isSameValue(compare, scan, ebs) {
+        if (compare === "digits") {
+            return digitsOnly(scan) === digitsOnly(ebs);
+        }
+        if (compare === "money") {
+            return Math.abs(Number(scan) - Number(ebs)) < 0.005;
+        }
+        return plainName(scan) === plainName(ebs);
     }
 
     function headerState(row) {
@@ -740,32 +740,40 @@
         var href = App.url("/matching/" + invoice.sc_id);
         var row = App.el("tr", "doc-row");
         row.setAttribute("data-href", href);
-
-        var invoiceCell = App.el("td");
-        var link = App.el("a", "doc-row__name", invoice.sc_invoice_no || "-");
-        link.href = href;
-        invoiceCell.appendChild(link);
-        if (invoice.locked_by) {
-            var badge = App.createStatusBadge("needs_review", "Open by " + invoice.locked_by);
-            badge.classList.add("matching-badge");
-            invoiceCell.appendChild(badge);
-        }
-        if (isSent(invoice)) {
-            var sentBadge = App.createStatusBadge(ebsResult(invoice).badge, resultTitle(invoice));
-            sentBadge.classList.add("matching-badge");
-            invoiceCell.appendChild(sentBadge);
-        }
-        row.appendChild(invoiceCell);
+        row.appendChild(invoiceCell(invoice, href));
         row.appendChild(App.el("td", null, invoice.sc_vendor_name || "-"));
         row.appendChild(App.el("td", null, invoice.sc_po_number || "-"));
         row.appendChild(App.el("td", "doc-table__num", money(invoice.sc_value_incl_tax)));
+        row.appendChild(openArrowCell());
+        return row;
+    }
 
-        var openCell = App.el("td");
+    function invoiceCell(invoice, href) {
+        var cell = App.el("td");
+        var link = App.el("a", "doc-row__name", invoice.sc_invoice_no || "-");
+        link.href = href;
+        cell.appendChild(link);
+        if (invoice.locked_by) {
+            addListBadge(cell, "needs_review", "Open by " + invoice.locked_by);
+        }
+        if (isSent(invoice)) {
+            addListBadge(cell, ebsStatus(invoice).badge, "Sent to EBS" + ebsStatus(invoice).text);
+        }
+        return cell;
+    }
+
+    function addListBadge(cell, colour, label) {
+        var badge = App.createStatusBadge(colour, label);
+        badge.classList.add("matching-badge");
+        cell.appendChild(badge);
+    }
+
+    function openArrowCell() {
+        var cell = App.el("td");
         var actions = App.el("div", "doc-row__actions");
         actions.appendChild(App.icon("chevron-right", "doc-row__chevron"));
-        openCell.appendChild(actions);
-        row.appendChild(openCell);
-        return row;
+        cell.appendChild(actions);
+        return cell;
     }
 
     /* ---------------- 8. Invoice page ---------------- */
@@ -810,14 +818,27 @@
     }
 
     function renderInvoice() {
-        var title = byId("invoice-title");
-        title.textContent = "Invoice " + (currentInvoice.sc_invoice_no || "-");
-        byId("invoice-meta").textContent = (currentInvoice.sc_vendor_name || "-") + " · ID " + currentInvoice.sc_id;
-        showEbsResult();
+        byId("invoice-title").textContent = "Invoice " + (currentInvoice.sc_invoice_no || "-");
+        showInvoiceMeta();
         renderHeader();
         renderLines();
         renderTotals();
         showSentState();
+    }
+
+    function showInvoiceMeta() {
+        var meta = byId("invoice-meta");
+        meta.textContent = (currentInvoice.sc_vendor_name || "-") + " · ID " + currentInvoice.sc_id;
+        if (!isSent(currentInvoice)) {
+            return;
+        }
+        meta.textContent += " · Sent to EBS, request " + (currentInvoice.ebs_request_id || "-");
+        var status = ebsStatus(currentInvoice);
+        if (status.label) {
+            var badge = App.createStatusBadge(status.badge, status.label);
+            badge.classList.add("matching-badge");
+            meta.appendChild(badge);
+        }
     }
 
     function renderHeader() {
@@ -872,13 +893,8 @@
     }
 
     function colourEbsField(cell, state) {
-        var field = cell.querySelector(".lov-field, .check-table__shown");
-        if (state === "match") {
-            field.classList.add("ebs-match");
-        } else if (state === "mismatch") {
-            field.classList.add("ebs-mismatch");
-        } else if (state === "chosen") {
-            field.classList.add("ebs-chosen");
+        if (state) {
+            cell.querySelector(".lov-field, .check-table__shown").classList.add("ebs-" + state);
         }
     }
 
@@ -920,32 +936,44 @@
     function lineRow(line) {
         var tr = App.el("tr");
         LINE_COLUMNS.forEach(function (column) {
-            if (column.lov === "po") {
-                var scannedPo = scannedPoNumber(currentInvoice, line);
-                tr.appendChild(colouredLovCell(line.poRow, poState(currentInvoice, line),
-                    "PO " + line.poRow.ebs + " is the scanned PO and a PO of the chosen supplier and site",
-                    "PO " + line.poRow.ebs + " is not a PO of the chosen supplier and site. Choose one from the list.",
-                    "PO " + line.poRow.ebs + " was chosen by hand. The scanned PO is '" + (scannedPo || "none") + "'."));
-                return;
-            }
-            if (column.lov === "po_line") {
-                tr.appendChild(colouredLovCell(line.poLineRow, itemState(line),
-                    line.ebs_item_description + " has every word of the scanned description",
-                    line.ebs_item_description + " does not have every word of the scanned description '" + line.sc_desc +
-                        "'. Check it, or choose another PO line from the list."));
-                return;
-            }
-            if (column.lov === "grn") {
-                tr.appendChild(lovCell(line.grnRow));
-                return;
-            }
-            if (column.edit) {
-                tr.appendChild(numberCell(line, column));
-                return;
-            }
-            tr.appendChild(App.el("td", column.number ? "check-table__num" : null, showValue(column, line[column.key])));
+            tr.appendChild(lineCell(line, column));
         });
         return tr;
+    }
+
+    function lineCell(line, column) {
+        if (column.lov === "po") {
+            return poCell(line);
+        }
+        if (column.lov === "po_line") {
+            return poLineCell(line);
+        }
+        if (column.lov === "grn") {
+            return lovCell(line.grnRow);
+        }
+        if (column.edit) {
+            return numberCell(line, column);
+        }
+        return App.el("td", column.number ? "check-table__num" : null, showValue(column, line[column.key]));
+    }
+
+    function poCell(line) {
+        var po = "PO " + line.poRow.ebs;
+        var scanned = scannedPoNumber(currentInvoice, line) || "none";
+        return colouredLovCell(line.poRow, poState(currentInvoice, line), {
+            match: po + " is the scanned PO and a PO of the chosen supplier and site",
+            mismatch: po + " is not a PO of the chosen supplier and site. Choose one from the list.",
+            chosen: po + " was chosen by hand. The scanned PO is '" + scanned + "'."
+        });
+    }
+
+    function poLineCell(line) {
+        var item = line.ebs_item_description;
+        return colouredLovCell(line.poLineRow, itemState(line), {
+            match: item + " has every word of the scanned description",
+            mismatch: item + " does not have every word of the scanned description '" + line.sc_desc +
+                "'. Check it, or choose another PO line from the list."
+        });
     }
 
     function numberCell(line, column) {
@@ -953,45 +981,47 @@
         var input = App.el("input", "form-input check-table__input check-table__num ebs-edit");
         input.type = "text";
         input.inputMode = "decimal";
-        var value = line[column.key];
-        input.value = value === null || value === undefined ? "" : String(value);
+        input.value = textOf(line[column.key]);
         input.setAttribute("aria-label", "Oracle EBS " + column.label + ", line " + line.sc_line_no);
         input.dataset.key = column.key;
         input.disabled = isSent(currentInvoice);
         colourNumberBox(input, line, column);
         input.addEventListener("input", function () {
-            line[column.key] = input.value;
-            colourNumberBox(input, line, column);
-            if (FORMULA_INPUTS.indexOf(column.key) !== -1) {
-                lineFormulas(line);
-                showFormulaResults(input.closest("tr"), line);
-            }
-            renderTotals();
+            numberTyped(input, line, column);
         });
         cell.appendChild(input);
         return cell;
+    }
+
+    function numberTyped(input, line, column) {
+        line[column.key] = input.value;
+        colourNumberBox(input, line, column);
+        if (FORMULA_INPUTS.indexOf(column.key) !== -1) {
+            lineFormulas(line);
+            showFormulaResults(input.closest("tr"), line);
+        }
+        renderTotals();
     }
 
     function showFormulaResults(tr, line) {
         FORMULA_OUTPUTS.forEach(function (key) {
             var input = tr.querySelector('input[data-key="' + key + '"]');
             if (input) {
-                var value = line[key];
-                input.value = value === null || value === undefined ? "" : String(value);
+                input.value = textOf(line[key]);
                 colourNumberBox(input, line, findLineColumn(key));
             }
         });
     }
 
     function numberState(line, column) {
-        var scan = String(line[column.scanKey] === null || line[column.scanKey] === undefined ? "" : line[column.scanKey]).trim();
-        var ebs = String(line[column.key] === null || line[column.key] === undefined ? "" : line[column.key]).trim();
+        var scan = textOf(line[column.scanKey]).trim();
+        var ebs = textOf(line[column.key]).trim();
         if (scan === "" || ebs === "") {
             return "";
         }
-        var scanNumber = Number(scan.replace(/,/g, ""));
-        var ebsNumber = Number(ebs.replace(/,/g, ""));
-        if (isNaN(scanNumber) || isNaN(ebsNumber)) {
+        var scanNumber = toNumber(scan);
+        var ebsNumber = toNumber(ebs);
+        if (scanNumber === null || ebsNumber === null) {
             return "mismatch";
         }
         return Math.abs(scanNumber - ebsNumber) < 0.005 ? "match" : "mismatch";
@@ -1010,16 +1040,11 @@
         }
     }
 
-    function colouredLovCell(row, state, matchTitle, mismatchTitle, chosenTitle) {
+    function colouredLovCell(row, state, titles) {
         var cell = lovCell(row);
-        var field = cell.querySelector(".lov-field");
         colourEbsField(cell, state);
-        if (state === "match") {
-            field.title = matchTitle;
-        } else if (state === "mismatch") {
-            field.title = mismatchTitle;
-        } else if (state === "chosen") {
-            field.title = chosenTitle;
+        if (state) {
+            cell.querySelector(".lov-field").title = titles[state];
         }
         return cell;
     }
@@ -1092,31 +1117,41 @@
     function openLov(row, findText) {
         lovRow = row;
         byId("lov-title").textContent = row.label;
+        drawLovHead();
+        byId("lov-find").value = findText;
+        filterLov();
+        highlightChosenItem();
+        drawLovRows();
+        var dialog = byId("lov-dialog");
+        centreDialog(dialog);
+        dialog.showModal();
+        byId("lov-find").focus();
+    }
 
+    function drawLovHead() {
         var head = byId("lov-head");
         head.textContent = "";
-        row.lovColumns.forEach(function (column) {
+        lovRow.lovColumns.forEach(function (column) {
             var th = App.el("th", column.number ? "doc-table__num" : null, column.label);
             th.scope = "col";
             head.appendChild(th);
         });
+    }
 
-        byId("lov-find").value = findText;
-        filterLov();
+    function highlightChosenItem() {
         for (var i = 0; i < lovShown.length; i++) {
             if (isChosenLovItem(lovShown[i])) {
                 lovActive = i;
             }
         }
-        drawLovRows();
-        var dialog = byId("lov-dialog");
+    }
+
+    function centreDialog(dialog) {
         dialog.style.margin = "";
         dialog.style.left = "";
         dialog.style.top = "";
         dialog.style.right = "";
         dialog.style.bottom = "";
-        dialog.showModal();
-        byId("lov-find").focus();
     }
 
     function filterLov() {
@@ -1180,36 +1215,45 @@
         }
     }
 
+    function chooseActiveLov() {
+        if (lovShown.length) {
+            chooseLov(lovShown[lovActive]);
+        }
+    }
+
     function chooseLov(item) {
-        lovRow.ebs = item ? lovValue(item) : "";
-        if (lovRow.key === "supplier") {
-            fillFromSupplier(currentInvoice, item);
-        }
-        if (lovRow.key === "site") {
-            showSiteAddress(currentInvoice);
-        }
-        if (lovRow.key === "po") {
-            fillFromPo(lovRow.line, item);
-        }
-        if (lovRow.key === "po_line") {
-            fillFromPoLine(lovRow.line, item);
-        }
-        if (lovRow.key === "grn") {
-            fillFromGrn(lovRow.line, item);
-        }
+        var row = lovRow;
+        row.ebs = item ? lovValue(item) : "";
+        fillFromChoice(row, item);
         byId("lov-dialog").close();
         redrawInvoice();
-        if (lovRow.key === "supplier") {
+        loadNextLovs(row, item);
+    }
+
+    function fillFromChoice(row, item) {
+        if (row.key === "supplier") {
+            fillFromSupplier(currentInvoice, item);
+        } else if (row.key === "site") {
+            showSiteAddress(currentInvoice);
+        } else if (row.key === "po") {
+            fillFromPo(row.line, item);
+        } else if (row.key === "po_line") {
+            fillFromPoLine(row.line, item);
+        } else if (row.key === "grn") {
+            fillFromGrn(row.line, item);
+        }
+    }
+
+    function loadNextLovs(row, item) {
+        if (row.key === "supplier") {
             reloadSites(currentInvoice);
-        }
-        if (lovRow.key === "supplier" || lovRow.key === "site") {
             reloadPos(currentInvoice);
-        }
-        if (lovRow.key === "po" && item) {
-            reloadPoLines(currentInvoice, lovRow.line, item.po_header_id);
-        }
-        if (lovRow.key === "po_line" && item) {
-            reloadGrns(currentInvoice, lovRow.line, lovRow.line.ebs_po_header_id, item.po_line_id);
+        } else if (row.key === "site") {
+            reloadPos(currentInvoice);
+        } else if (row.key === "po" && item) {
+            reloadPoLines(currentInvoice, row.line, item.po_header_id);
+        } else if (row.key === "po_line" && item) {
+            reloadGrns(currentInvoice, row.line, row.line.ebs_po_header_id, item.po_line_id);
         }
     }
 
@@ -1230,17 +1274,11 @@
                 moveLov(-1);
             } else if (event.key === "Enter") {
                 event.preventDefault();
-                if (lovShown.length) {
-                    chooseLov(lovShown[lovActive]);
-                }
+                chooseActiveLov();
             }
         });
 
-        byId("lov-ok").addEventListener("click", function () {
-            if (lovShown.length) {
-                chooseLov(lovShown[lovActive]);
-            }
-        });
+        byId("lov-ok").addEventListener("click", chooseActiveLov);
         byId("lov-clear").addEventListener("click", function () {
             chooseLov(null);
         });
@@ -1355,13 +1393,17 @@
         button.disabled = true;
         try {
             await sendMatching();
-            currentInvoice = await loadInvoice(currentInvoice.sc_id);
-            App.clearMessage(byId("matching-message"));
-            renderInvoice();
+            await reloadInvoice();
             App.toast({ type: "success", title: "Matching saved" });
         } finally {
             showSentState();
         }
+    }
+
+    async function reloadInvoice() {
+        currentInvoice = await loadInvoice(currentInvoice.sc_id);
+        App.clearMessage(byId("matching-message"));
+        renderInvoice();
     }
 
     async function sendMatching() {
@@ -1402,11 +1444,9 @@
         try {
             await sendMatching();
             await App.apiRequest("/api/matching/" + currentInvoice.sc_id + "/transfer", { method: "POST" });
-            currentInvoice = await loadInvoice(currentInvoice.sc_id);
-            App.clearMessage(byId("matching-message"));
-            renderInvoice();
-            var result = ebsResult(currentInvoice);
-            App.toast({ type: result.alert, title: result.label, message: requestText(currentInvoice) });
+            await reloadInvoice();
+            App.toast({ type: "success", title: "Sent to EBS",
+                message: requestText(currentInvoice) + ebsStatus(currentInvoice).text + "." });
         } finally {
             showSentState();
         }
@@ -1426,43 +1466,25 @@
         byId("transfer-button").title = sent ? requestText(currentInvoice) : "";
     }
 
-    /* ---- 11c. Result ---- */
+    function requestText(invoice) {
+        return "Payables import request " + (invoice.ebs_request_id || "-");
+    }
 
-    var EBS_RESULTS = {
-        SUCCESS: { badge: "saved", alert: "success", label: "EBS Success",
-            text: "The invoice is created in EBS Payables." },
-        PROCESSING: { badge: "needs_review", alert: "info", label: "EBS Processing",
-            text: "EBS has no result yet. Refresh the page to check again." },
-        REJECTED: { badge: "failed", alert: "error", label: "EBS Rejected",
-            text: "EBS did not take the invoice." },
-        FAILED: { badge: "failed", alert: "error", label: "EBS Failed",
-            text: "The import request ended without creating the invoice. Check the request log in EBS." }
+    /* ---- 11c. Status ---- */
+
+    var EBS_STATUSES = {
+        SUCCESS: { badge: "saved", label: "Success" },
+        PROCESSING: { badge: "needs_review", label: "Processing" },
+        REJECTED: { badge: "failed", label: "Rejected" },
+        FAILED: { badge: "failed", label: "Failed" }
     };
 
-    function ebsResult(invoice) {
-        return EBS_RESULTS[invoice.ebs_status] || EBS_RESULTS.PROCESSING;
-    }
-
-    function requestText(invoice) {
-        return "Request " + (invoice.ebs_request_id || "-");
-    }
-
-    function resultTitle(invoice) {
-        return ebsResult(invoice).label + " · " + requestText(invoice);
-    }
-
-    function showEbsResult() {
-        var box = byId("ebs-result");
-        if (!isSent(currentInvoice)) {
-            App.clearMessage(box);
-            return;
+    function ebsStatus(invoice) {
+        var status = EBS_STATUSES[invoice.ebs_status];
+        if (!status) {
+            return { badge: "saved", label: "", text: "" };
         }
-        var result = ebsResult(currentInvoice);
-        var text = resultTitle(currentInvoice) + ". " + result.text;
-        if (currentInvoice.ebs_status === "REJECTED" && currentInvoice.ebs_reject_reason) {
-            text += " Reason: " + currentInvoice.ebs_reject_reason;
-        }
-        App.showMessage(box, result.alert, text);
+        return { badge: status.badge, label: status.label, text: " · " + status.label };
     }
 
     /* ---------------- Start ---------------- */

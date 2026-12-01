@@ -243,7 +243,7 @@ def test_failed_line_rolls_back_everything(client, monkeypatch):
 
     assert client.post(f"{url}/post", json={"page": 1}).status_code == 500
     assert connection.rolled_back and not connection.committed
-    invoice = client.get(f"{url}/pages/1").json()["data"]
+    invoice = client.get(url).json()["data"]["invoices"][0]
     assert invoice["status"] == "saved"                              # it can be posted again
     assert invoice["transferred"] == "N"
     assert invoice["posting"]["last_error"] == "Writing to the database failed."
@@ -263,7 +263,7 @@ def test_invoice_already_in_the_database(client, monkeypatch):
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "ALREADY_IN_DATABASE"
     assert connection.rolled_back and not connection.committed
-    assert client.get(f"{url}/pages/1").json()["data"]["status"] == "saved"
+    assert client.get(url).json()["data"]["invoices"][0]["status"] == "saved"
 
 
 def test_every_form_field_has_a_bind():

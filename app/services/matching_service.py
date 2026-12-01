@@ -11,7 +11,7 @@ from app.services.invoice_posting_service import NO_EBS_LOGIN, table_owner
 logger = logging.getLogger(__name__)
 
 
-# ---------- 1. The EBS result of a sent invoice ----------
+# ---------- 1. The EBS status of a sent invoice ----------
 
 EBS_STATUS_COLUMN = """
     CASE
@@ -28,17 +28,7 @@ EBS_STATUS_COLUMN = """
                         AND CR.PHASE_CODE  = 'C'
                         AND CR.STATUS_CODE IN ('E', 'X', 'D')) THEN 'FAILED'
         ELSE 'PROCESSING'
-    END                  AS ebs_status,"""
-
-
-EBS_REJECT_REASON_COLUMN = """
-    (SELECT LISTAGG (R.REJECT_LOOKUP_CODE, ', ') WITHIN GROUP (ORDER BY R.REJECT_LOOKUP_CODE)
-       FROM APPS.AP_INTERFACE_REJECTIONS R
-      WHERE (R.PARENT_TABLE = 'AP_INVOICES_INTERFACE' AND R.PARENT_ID = AP_INV_SCAN_H.EBS_INTERFACE_ID)
-         OR (R.PARENT_TABLE = 'AP_INVOICE_LINES_INTERFACE'
-             AND R.PARENT_ID IN (SELECT LI.INVOICE_LINE_ID FROM APPS.AP_INVOICE_LINES_INTERFACE LI
-                                  WHERE LI.INVOICE_ID = AP_INV_SCAN_H.EBS_INTERFACE_ID))
-    )                    AS ebs_reject_reason"""
+    END                  AS ebs_status"""
 
 
 # ---------- 2. Read the scanned invoices ----------
@@ -74,7 +64,7 @@ HEADER_COLUMNS = """
     FBR_INVOICE_NO       AS ebs_fbr_invoice_no,
     CURRENCY_CODE        AS ebs_currency_code,
     EBS_TRANSFER_FLAG    AS ebs_transfer_flag,
-    EBS_REQUEST_ID       AS ebs_request_id,""" + EBS_STATUS_COLUMN + EBS_REJECT_REASON_COLUMN
+    EBS_REQUEST_ID       AS ebs_request_id,""" + EBS_STATUS_COLUMN
 
 
 LIST_SQL = "SELECT" + HEADER_COLUMNS + """
@@ -486,7 +476,7 @@ def find_grn(grns, rcv_transaction_id):
 
 # ---------- 5. Transfer to EBS ----------
 
-TRANSFER_PROCEDURE = "APPS.AP_INV_SCAN_IMPORT"
+TRANSFER_PROCEDURE = "APPS.AP_INV_SCAN_POST"
 
 
 def transfer_invoice(sc_id):

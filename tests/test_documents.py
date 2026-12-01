@@ -35,7 +35,7 @@ def test_invoice_data_save_draft_and_saved(client):
     fake_ocr(document_id, [BILL_PAGE])
     url = f"/api/documents/{document_id}/invoice-data"
 
-    invoice = client.get(f"{url}/pages/1").json()["data"]
+    invoice = client.get(url).json()["data"]["invoices"][0]
     assert invoice["status"] == "needs_review"
     assert invoice["values"]["invoice_number"] == "INV-1001"
     assert invoice["line_items"][0]["quantity"] == "10"

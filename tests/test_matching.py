@@ -194,7 +194,7 @@ def test_currency_that_is_not_in_the_list_is_refused(client, monkeypatch):
     assert saved == []
 
 
-# ---------- Transfer to EBS: APPS.AP_INV_SCAN_IMPORT ----------
+# ---------- Transfer to EBS: APPS.AP_INV_SCAN_POST ----------
 
 class FakeProcedureConnection:
     """A connection whose callproc() remembers the call, or fails with the given Oracle error text."""
@@ -228,7 +228,7 @@ def test_transfer_runs_the_procedure_with_the_invoice_and_the_login_user(client,
     connection = fake_procedure(monkeypatch)
     response = client.post("/api/matching/7/transfer")
     assert response.status_code == 200
-    assert connection.calls == [("APPS.AP_INV_SCAN_IMPORT", [7, 6634])]
+    assert connection.calls == [("APPS.AP_INV_SCAN_POST", [7, 6634])]
 
 
 def test_invoice_sent_before_is_not_sent_again(client, monkeypatch):
@@ -271,7 +271,7 @@ def test_invoice_sent_to_ebs_cannot_be_saved(client, monkeypatch):
 
 def test_procedure_message_keeps_only_the_sentence():
     assert matching_service.procedure_message(
-        "ORA-20007: Fill every EBS column on line(s) 2, 4.\nORA-06512: at \"APPS.AP_INV_SCAN_IMPORT\", line 9"
+        "ORA-20007: Fill every EBS column on line(s) 2, 4.\nORA-06512: at \"APPS.AP_INV_SCAN_POST\", line 9"
     ) == "Fill every EBS column on line(s) 2, 4."
     assert matching_service.procedure_message("ORA-00942: table or view does not exist") == ""
     assert matching_service.procedure_message("") == ""

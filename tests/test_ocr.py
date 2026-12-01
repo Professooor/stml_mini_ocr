@@ -26,7 +26,7 @@ def test_real_ocr_reads_a_bill(client):
         time.sleep(1)
     assert status == "done"
 
-    values = client.get(f"/api/documents/{document_id}/invoice-data/pages/1").json()["data"]["values"]
+    values = client.get(f"/api/documents/{document_id}/invoice-data").json()["data"]["invoices"][0]["values"]
     assert values["invoice_number"] == "INV-2002"
     assert values["invoice_date"] == "2026-07-13"
     assert values["total_due"] == "2500.00"

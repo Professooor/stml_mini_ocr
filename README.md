@@ -14,7 +14,7 @@ the fields and line items, and post a saved invoice to the Oracle tables `AP_INV
 6. **Post to matching**: a saved invoice goes to the two tables in one transaction. After that it is read-only.
 7. **Matching and Transfer to EBS**: the user chooses the EBS values (supplier, site, PO, receipt) and sends
    the invoice to Oracle Payables. A sent invoice is read-only. This needs `deploy/database/stm_inv_scan_ebs_post.sql`,
-   run once in the database (follow the steps at the top of that file).
+   run once in the database as `APPS`, after the tables are made.
 
 One page is one invoice. Line items are read with simple rules: on harder bills about one row in four can be
 read wrong, so check the line items table on the review page before posting.

@@ -373,11 +373,6 @@
     font-size: 13px;
 }
 
-/* ---------- The EBS result above a sent invoice ---------- */
-#ebs-result {
-    margin-bottom: 10px;
-}
-
 /* ---------- Lines ---------- */
 .check-table--lines th,
 .check-table--lines td {
