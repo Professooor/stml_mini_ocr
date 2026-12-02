@@ -87,6 +87,42 @@
     font-variant-numeric: tabular-nums;
 }
 
+/* Review page document list only: fixed column widths so every column lines up with its heading */
+#document-table {
+    table-layout: fixed;
+}
+
+#document-table .doc-table__num {
+    text-align: left !important;
+}
+
+#document-table th:nth-child(2) { width: 18%; }
+#document-table th:nth-child(3) { width: 130px; }
+#document-table th:nth-child(4) { width: 120px; }
+#document-table th:nth-child(5) { width: 120px; }
+#document-table th:nth-child(6) { width: 70px; }
+#document-table th:nth-child(7) { width: 140px; }
+#document-table th:nth-child(8) { width: 170px; }
+#document-table th:nth-child(9) { width: 90px; }
+
+#document-table .doc-row__supplier {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Total is a number: keep it right-aligned like the Matching page */
+#document-table th.doc-table__num:nth-child(4),
+#document-table td.doc-table__num:nth-child(4) {
+    text-align: right !important;
+}
+
+/* OCR and Review status pills: same width, text centred, so they line up in a column */
+#document-table .status {
+    min-width: 112px;
+    justify-content: center;
+}
+
 .doc-row {
     cursor: pointer;
     transition: background-color 0.12s;
@@ -1041,6 +1077,9 @@ select.form-input {
 
 .form-pane__buttons {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
     margin-left: auto;
 }
 
@@ -1452,14 +1491,20 @@ select.form-input {
     font-size: 12px;
 }
 
-.form-pane__buttons {
-    gap: 8px;
+.form-pane__buttons .button .icon {
+    width: 12px;
+    height: 12px;
 }
 
-.form-pane__buttons .button {
+.form-pane__buttons .button:not(#upload-button):not(#file-clear) {
     min-height: 32px;
-    padding: 6px 14px;
+    height: 32px;
+    padding: 0 15px;
+    border-radius: 9px;
+    line-height: 1;
     font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
 }
 
 .form-pane .line-items__title {
@@ -1661,15 +1706,20 @@ select.form-input {
     font-variant-numeric: tabular-nums;
 }
 
-.doc-bar .button--sm {
-    min-height: 28px;
-    padding: 4px 12px;
-    font-size: 12px;
+.doc-bar .button--sm:not(#upload-button):not(#file-clear) {
+    min-height: 32px;
+    height: 32px;
+    padding: 0 15px;
+    border-radius: 9px;
+    line-height: 1;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
 }
 
 .doc-bar .button .icon {
-    width: 14px;
-    height: 14px;
+    width: 12px;
+    height: 12px;
 }
 
 /* ---------- Delete button in the document list ---------- */

@@ -409,11 +409,43 @@
     font-size: 12px;
 }
 
-.matching-head .button {
-    min-height: 26px;
-    padding: 1px 10px;
-    font-size: 12px;
-    box-shadow: none;
+/* Matching list: fixed column widths so Invoice, Supplier, PO and Total line up with their headings */
+#matching-table {
+    table-layout: fixed;
+}
+
+#matching-table th:nth-child(1) { width: 12%; }
+#matching-table th:nth-child(2) { width: 11%; }
+#matching-table th:nth-child(3) { width: 25%; }
+#matching-table th:nth-child(4) { width: 13%; }
+#matching-table th:nth-child(5) { width: 8%; }
+#matching-table th:nth-child(6) { width: 12%; }
+#matching-table th:nth-child(7) { width: 16%; }
+#matching-table th:nth-child(8) { width: 3%; }
+
+#matching-table .matching-status-cell .matching-badge {
+    margin: 0 6px 4px 0;
+}
+
+#matching-table td:nth-child(3),
+#matching-table td:nth-child(4) {
+    overflow-wrap: anywhere;
+}
+
+.matching-head .button:not(.button--icon):not(#upload-button):not(#file-clear) {
+    min-height: 32px;
+    height: 32px;
+    padding: 0 15px;
+    border-radius: 9px;
+    line-height: 1;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+}
+
+.matching-head .button:not(.button--icon) .icon {
+    width: 12px;
+    height: 12px;
 }
 
 .matching-head .button--icon {

@@ -717,10 +717,15 @@ def normalize_po(text):
     code = normalize_code(text)
     if not code:
         return None
-    first_word = code.split()[0]
-    if not has_digit(first_word):
+    words = code.replace("&", " & ").split()
+    if not has_digit(words[0]):
         return None
-    return first_word
+    po_numbers = [words[0]]
+    at = 1
+    while at + 1 < len(words) and words[at] in ("&", "and") and has_digit(words[at + 1]):
+        po_numbers.append(words[at + 1])
+        at += 2
+    return " ".join(po_numbers)
 
 
 def normalize_ntn(text):
@@ -1321,6 +1326,22 @@ def whole_percent(part, whole):
     if abs(percent - round(percent)) <= 0.05 and 0 < round(percent) <= 30:
         return str(round(percent))
     return ""
+
+
+def move_total_column_to_amount(items, fields):
+    subtotal = to_number(fields.get("subtotal"))
+    if not items or not subtotal:
+        return
+    total = 0
+    for item in items:
+        if item.get("amount") or item.get("sales_tax") or not item.get("amount_incl_tax"):
+            return
+        total += to_number(item["amount_incl_tax"])
+    if abs(total - subtotal) > len(items):
+        return
+    for item in items:
+        item["amount"] = item["amount_incl_tax"]
+        item["amount_incl_tax"] = ""
 
 
 def fill_tax_from_header(items, fields):

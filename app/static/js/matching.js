@@ -430,6 +430,7 @@
         line.ebs_item_code = poLine ? (poLine.item_code || "") : "";
         line.ebs_item_description = poLine ? (poLine.item_description || "") : "";
         line.ebs_po_quantity = poLine ? poLine.po_quantity : null;
+        line.ebs_po_line_price = poLine ? poLine.po_unit_price : null;
     }
 
     function wordsOf(text) {
@@ -452,9 +453,35 @@
         return true;
     }
 
+    async function matchPoLineByGrn(invoice, line) {
+        var scanned = String(line.sc_grn_number || "").trim();
+        if (scanned === "") {
+            return false;
+        }
+        var found = await App.apiRequest("/api/matching/pos/" + line.ebs_po_header_id +
+            "/grns?receipt_num=" + encodeURIComponent(scanned));
+        if (found.length !== 1) {
+            return false;
+        }
+        var poLine = findItem(line.poLineRow.lov, "po_line_id", found[0].po_line_id);
+        if (!poLine) {
+            return false;
+        }
+        fillFromPoLine(line, poLine);
+        line.grnRow.lov = await loadGrns(invoice, line.ebs_po_header_id, poLine.po_line_id);
+        matchGrn(line);
+        return true;
+    }
+
     async function matchPoLine(invoice, line) {
+        if (!line.ebs_po_header_id || line.ebs_po_line_id) {
+            return;
+        }
+        if (await matchPoLineByGrn(invoice, line)) {
+            return;
+        }
         var scanWords = wordsOf(line.sc_desc);
-        if (!line.ebs_po_header_id || line.ebs_po_line_id || scanWords.length === 0) {
+        if (scanWords.length === 0) {
             return;
         }
         var found = [];
@@ -488,7 +515,7 @@
                 sameQuantity.push(grn);
             }
         }
-        if (sameNumber.length === 1) {
+        if (sameNumber.length > 0) {
             fillFromGrn(line, sameNumber[0]);
         } else if (sameQuantity.length === 1) {
             fillFromGrn(line, sameQuantity[0]);
@@ -750,9 +777,12 @@
         var row = App.el("tr", "doc-row");
         row.setAttribute("data-href", href);
         row.appendChild(invoiceCell(invoice, href));
+        row.appendChild(App.el("td", null, invoice.sc_invoice_date || "-"));
         row.appendChild(App.el("td", null, invoice.sc_vendor_name || "-"));
         row.appendChild(App.el("td", null, invoice.sc_po_number || "-"));
+        row.appendChild(App.el("td", null, invoice.sc_currency_code || "-"));
         row.appendChild(App.el("td", "doc-table__num", money(invoice.sc_value_incl_tax)));
+        row.appendChild(statusCell(invoice));
         row.appendChild(openArrowCell());
         return row;
     }
@@ -762,11 +792,19 @@
         var link = App.el("a", "doc-row__name", invoice.sc_invoice_no || "-");
         link.href = href;
         cell.appendChild(link);
+        return cell;
+    }
+
+    function statusCell(invoice) {
+        var cell = App.el("td", "matching-status-cell");
         if (invoice.locked_by) {
             addListBadge(cell, "needs_review", "Open by " + invoice.locked_by);
         }
         if (isSent(invoice)) {
             addListBadge(cell, ebsStatus(invoice).badge, "Sent to EBS" + ebsStatus(invoice).text);
+        }
+        if (!invoice.locked_by && !isSent(invoice)) {
+            cell.appendChild(App.el("span", "text-muted", "Not sent"));
         }
         return cell;
     }
@@ -958,7 +996,7 @@
             return poLineCell(line);
         }
         if (column.lov === "grn") {
-            return lovCell(line.grnRow);
+            return grnCell(line);
         }
         if (column.edit) {
             return numberCell(line, column);
@@ -973,6 +1011,22 @@
             match: po + " is the scanned PO and a PO of the chosen supplier and site",
             mismatch: po + " is not a PO of the chosen supplier and site. Choose one from the list.",
             chosen: po + " was chosen by hand. The scanned PO is '" + scanned + "'."
+        });
+    }
+
+    function grnState(line) {
+        var scanned = String(line.sc_grn_number || "").trim();
+        if (line.grnRow.ebs === "" || scanned === "") {
+            return "";
+        }
+        return line.grnRow.ebs === scanned ? "match" : "mismatch";
+    }
+
+    function grnCell(line) {
+        var grn = "GRN " + line.grnRow.ebs;
+        return colouredLovCell(line.grnRow, grnState(line), {
+            match: grn + " is the scanned GRN",
+            mismatch: grn + " is not the scanned GRN '" + line.sc_grn_number + "'. Check it, or choose another from the list."
         });
     }
 
@@ -1022,7 +1076,11 @@
         });
     }
 
-    function numberState(line, column) {
+    function lineIsMatched(line) {
+        return Boolean(line.ebs_po_header_id && line.ebs_po_line_id && line.ebs_rcv_transaction_id);
+    }
+
+    function numberProblem(line, column) {
         var scan = textOf(line[column.scanKey]).trim();
         var ebs = textOf(line[column.key]).trim();
         if (scan === "" || ebs === "") {
@@ -1030,10 +1088,31 @@
         }
         var scanNumber = toNumber(scan);
         var ebsNumber = toNumber(ebs);
-        if (scanNumber === null || ebsNumber === null) {
+        if (scanNumber === null || ebsNumber === null || Math.abs(scanNumber - ebsNumber) >= 0.005) {
+            return "Scan: " + scan;
+        }
+        if (!lineIsMatched(line)) {
+            return "";
+        }
+        if (column.key === "ebs_inv_quantity" && ebsNumber > Number(line.ebs_grn_quantity)) {
+            return "More than the GRN quantity " + line.ebs_grn_quantity;
+        }
+        if (column.key === "ebs_po_unit_price" && Math.abs(ebsNumber - Number(line.ebs_po_line_price)) >= 0.005) {
+            return "The PO line price is " + line.ebs_po_line_price;
+        }
+        return "";
+    }
+
+    function numberState(line, column) {
+        if (numberProblem(line, column) !== "") {
             return "mismatch";
         }
-        return Math.abs(scanNumber - ebsNumber) < 0.005 ? "match" : "mismatch";
+        var scan = textOf(line[column.scanKey]).trim();
+        var ebs = textOf(line[column.key]).trim();
+        if (scan === "" || ebs === "" || !lineIsMatched(line)) {
+            return "";
+        }
+        return "match";
     }
 
     function colourNumberBox(input, line, column) {
@@ -1042,10 +1121,10 @@
         input.title = "";
         if (state === "match") {
             input.classList.add("ebs-match");
-            input.title = "Same as the scan";
+            input.title = "Same as the scan and correct for the PO line and GRN";
         } else if (state === "mismatch") {
             input.classList.add("ebs-mismatch");
-            input.title = "Scan: " + line[column.scanKey];
+            input.title = numberProblem(line, column);
         }
     }
 

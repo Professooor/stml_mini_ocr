@@ -53,6 +53,11 @@ def list_po_lines(po_header_id: int):
     return success(matching_service.list_po_lines(po_header_id), "PO lines retrieved")
 
 
+@router.get("/pos/{po_header_id}/grns")
+def find_grn(po_header_id: int, receipt_num: str):
+    return success(matching_service.find_grn(po_header_id, receipt_num), "GRN retrieved")
+
+
 @router.get("/pos/{po_header_id}/lines/{po_line_id}/grns")
 def list_grns(po_header_id: int, po_line_id: int):
     return success(matching_service.list_grns(po_header_id, po_line_id), "GRNs retrieved")

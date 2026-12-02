@@ -56,8 +56,12 @@ def review_summary(document_dir):
         status = "draft"
     else:
         status = "needs_review"
+    first_values = invoices[0].get("values", {}) if invoices else {}
     return {"status": status, "invoice_count": len(invoices), "saved_count": saved, "draft_count": draft,
-            "posted_count": posted}
+            "posted_count": posted,
+            "vendor_name": first_values.get("vendor_name", ""),
+            "invoice_number": first_values.get("invoice_number", ""),
+            "total_due": first_values.get("total_due", "")}
 
 
 def is_fully_posted(review):

@@ -258,6 +258,22 @@ def list_grns(po_header_id, po_line_id):
     return read_rows(GRNS_SQL, {"po_header_id": po_header_id, "po_line_id": po_line_id})
 
 
+FIND_GRN_SQL = """
+SELECT DISTINCT
+    RT.PO_LINE_ID             AS po_line_id,
+    RSH.RECEIPT_NUM           AS grn_number
+  FROM APPS.RCV_TRANSACTIONS RT,
+       APPS.RCV_SHIPMENT_HEADERS RSH
+ WHERE RT.PO_HEADER_ID       = :po_header_id
+   AND RT.TRANSACTION_TYPE   = 'RECEIVE'
+   AND RT.SHIPMENT_HEADER_ID = RSH.SHIPMENT_HEADER_ID
+   AND RSH.RECEIPT_NUM       = :receipt_num"""
+
+
+def find_grn(po_header_id, receipt_num):
+    return read_rows(FIND_GRN_SQL, {"po_header_id": po_header_id, "receipt_num": receipt_num})
+
+
 # ---------- 4. Save Matching ----------
 
 SAVE_SQL = """

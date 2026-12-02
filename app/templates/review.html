@@ -64,7 +64,9 @@
                     <thead>
                         <tr>
                             <th scope="col">Document</th>
-                            <th scope="col" class="doc-table__num">DPI</th>
+                            <th scope="col">Supplier</th>
+                            <th scope="col">Invoice No</th>
+                            <th scope="col" class="doc-table__num">Total</th>
                             <th scope="col">Uploaded</th>
                             <th scope="col" class="doc-table__num">Pages</th>
                             <th scope="col">OCR</th>
@@ -336,9 +338,13 @@
                 <footer class="form-pane__footer" id="form-footer">
                     <span class="form-pane__save-state text-muted" id="save-state" aria-live="polite"></span>
                     <div class="form-pane__buttons">
-                        <button type="button" class="button" id="save-draft">Save as draft</button>
-                        <button type="button" class="button button--primary" id="save-changes">Save changes</button>
-                        <button type="button" class="button button--success" id="post-invoice" hidden
+                        <button type="button" class="button" id="save-draft">
+                            <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg>Save as draft
+                        </button>
+                        <button type="button" class="button button--primary" id="save-changes">
+                            <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>Save changes
+                        </button>
+                        <button type="button" class="button button--success" id="post-invoice"
                                 title="Send this saved invoice to matching. It cannot be changed afterwards.">
                             <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>Post to matching
                         </button>

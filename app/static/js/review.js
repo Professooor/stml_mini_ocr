@@ -547,15 +547,19 @@
         var dateCell = App.el("td", "doc-row__date", App.formatRelativeTime(item.creation_date));
         dateCell.title = App.formatDateTime(item.creation_date);
         var pagesCell = App.el("td", "doc-table__num", item.page_count);
-        var dpiCell = App.el("td", "doc-table__num", item.dpi || "Original");
+        var review = item.review || {};
+        var moreText = review.invoice_count > 1 ? "  +" + (review.invoice_count - 1) + " more" : "";
+        var supplierCell = App.el("td", "doc-row__supplier", review.vendor_name || DASH);
+        supplierCell.title = review.vendor_name || "";
+        var invoiceCell = App.el("td", null, (review.invoice_number || DASH) + moreText);
+        var totalCell = App.el("td", "doc-table__num", review.total_due ? formatMoney(review.total_due) : DASH);
 
         var ocrNames = { done: "completed", failed: "failed", queued: "queued", running: "running" };
         var ocrCell = App.el("td");
         ocrCell.appendChild(App.createStatusBadge(item.ocr_status ? (ocrNames[item.ocr_status] || item.ocr_status) : "not_started"));
 
         var reviewCell = App.el("td");
-        var review = item.review;
-        if (review && review.status) {
+        if (review.status) {
             reviewCell.appendChild(App.createStatusBadge(review.status));
             if (review.invoice_count > 1) {
                 var countText = App.el("span", "text-muted", " " + review.saved_count + " / " + review.invoice_count + " saved");
@@ -578,7 +582,7 @@
         actions.appendChild(deleteButton);
         actions.appendChild(App.icon("chevron-right", "doc-row__chevron"));
 
-        [fileCell, dpiCell, dateCell, pagesCell, ocrCell, reviewCell, actionsCell].forEach(function (cell) {
+        [fileCell, supplierCell, invoiceCell, totalCell, dateCell, pagesCell, ocrCell, reviewCell, actionsCell].forEach(function (cell) {
             row.appendChild(cell);
         });
         return row;

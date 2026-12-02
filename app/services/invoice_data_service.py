@@ -38,6 +38,7 @@ def read_invoices(document_id):
         lines = ocr_service.get_page_result(document_id, page_number)["lines"]
         fields = invoice_extraction_service.extract_fields(lines)
         items = invoice_extraction_service.extract_line_items(lines)
+        invoice_extraction_service.move_total_column_to_amount(items, fields)
         invoice_extraction_service.fill_tax_from_header(items, fields)
         invoice_extraction_service.fill_total_quantity_from_items(fields, items)
         invoices.append({
