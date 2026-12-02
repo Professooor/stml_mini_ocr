@@ -96,6 +96,7 @@ SELECT
     SC_HS_CODE           AS sc_hs_code,
     SC_UOM               AS sc_uom,
     PO_UOM               AS ebs_po_uom,
+    SC_GRN_NUMBER        AS sc_grn_number,
     GRN_NUMBER           AS ebs_grn_number,
     GRN_QUANTITY         AS ebs_grn_quantity,
     SC_QUANTITY          AS sc_quantity,

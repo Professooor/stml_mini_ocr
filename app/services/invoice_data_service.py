@@ -43,7 +43,6 @@ def read_invoices(document_id):
         invoices.append({
             "page": page_number,
             "status": "needs_review",
-            "transferred": "N",
             "extracted": fields,
             "values": copy.deepcopy(fields),
             "extracted_line_items": items,
@@ -56,9 +55,7 @@ def read_invoices(document_id):
 
 
 def is_transferred(invoice):
-    if invoice["status"] == "posted":
-        return True
-    return invoice.get("transferred") == "Y"
+    return invoice["status"] == "posted"
 
 
 def posted_invoices(document_id):
@@ -143,7 +140,7 @@ def mark_as_posted(document_id, page_number, invoice_id):
     with file_lock:
         data = get_invoice_data(document_id)
         invoice = find_invoice(data, page_number)
-        invoice["transferred"] = "Y"
+        invoice["status"] = "posted"
         invoice["posting"] = {
             "staging_id": invoice_id,
             "posted_at": datetime.now().isoformat(timespec="seconds"),
@@ -157,7 +154,6 @@ def save_post_error(document_id, page_number, message):
     with file_lock:
         data = get_invoice_data(document_id)
         invoice = find_invoice(data, page_number)
-        invoice["transferred"] = "N"
         invoice["posting"] = {"staging_id": None, "posted_at": None, "last_error": message}
         storage_service.write_json(file_path(document_id), data)
         return invoice

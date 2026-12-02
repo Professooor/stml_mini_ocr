@@ -1,4 +1,3 @@
-"""The Matching page reads the staging tables. The database is faked here."""
 import oracledb
 
 from app.services import matching_service
@@ -8,7 +7,6 @@ LINE = {"sc_line_no": 1, "sc_desc": "Carton"}
 
 
 def fake_database(monkeypatch, headers):
-    """read_rows() gives these headers and one line. Returns the list of (sql, values) it was asked for."""
     asked = []
 
     def read_rows(sql, values):
@@ -24,7 +22,7 @@ def fake_database(monkeypatch, headers):
 def test_list_shows_the_invoices_of_the_login_org(client, monkeypatch):
     asked = fake_database(monkeypatch, [HEADER])
     response = client.get("/api/matching")
-    assert response.json()["data"] == [dict(HEADER, locked_by=None)]     # no other user has it open
+    assert response.json()["data"] == [dict(HEADER, locked_by=None)]
     assert asked == [(matching_service.LIST_SQL, {"org_id": 114})]
 
 
@@ -70,13 +68,10 @@ def test_currencies_are_the_enabled_ones_of_oracle_ebs(client, monkeypatch):
 
 
 def test_each_sql_gets_exactly_its_bind_names():
-    # Oracle refuses a bind value that the SQL does not use (ORA-01036), and needs every one it uses.
     assert ":org_id" in matching_service.SUPPLIERS_SQL
     assert ":org_id" in matching_service.SITE_SQL and ":vendor_id" in matching_service.SITE_SQL
 
 
-# The supplier LOV has one row per supplier; the site LOV has the sites of the chosen one.
-# ABC Traders has no site in the login org.
 SUPPLIER = {"vendor_id": 4521, "party_id": 9981, "vendor_name": "Quetta Textile Mills Limited",
             "ntn": "1234567-8", "strn": "1234567890123"}
 NO_SITE = {"vendor_id": 5000, "party_id": 9990, "vendor_name": "ABC Traders", "ntn": None, "strn": None}
@@ -86,7 +81,6 @@ SITES = {4521: [{"vendor_site_id": 7012, "vendor_site_code": "LAHORE", "party_si
 
 
 def fake_lists(monkeypatch):
-    """One batch, the suppliers and the sites above in the lists of values. Returns the values that were saved."""
     saved = []
     monkeypatch.setattr(matching_service, "list_batches",
                         lambda: [{"batch_id": 878030, "batch_name": "JAN-2026"}])
@@ -136,7 +130,6 @@ def test_save_without_a_batch_empties_both_columns(client, monkeypatch):
 
 
 def test_save_without_a_supplier_empties_its_columns(client, monkeypatch):
-    # An old page sends no vendor_name: that is the same as no supplier.
     fake_database(monkeypatch, [HEADER])
     saved = fake_lists(monkeypatch)
     assert client.put("/api/matching/7", json={"batch_name": "JAN-2026"}).status_code == 200
@@ -180,7 +173,6 @@ def test_site_without_a_supplier_is_refused(client, monkeypatch):
 
 
 def test_save_without_a_currency_empties_its_column(client, monkeypatch):
-    # An old page sends no currency_code: that is the same as no currency.
     fake_database(monkeypatch, [HEADER])
     saved = fake_lists(monkeypatch)
     assert client.put("/api/matching/7", json={"batch_name": ""}).status_code == 200
@@ -197,7 +189,6 @@ def test_currency_that_is_not_in_the_list_is_refused(client, monkeypatch):
 # ---------- Transfer to EBS: APPS.AP_INV_SCAN_POST ----------
 
 class FakeProcedureConnection:
-    """A connection whose callproc() remembers the call, or fails with the given Oracle error text."""
     def __init__(self, error_text=None):
         self.calls = []
         self.error_text = error_text
@@ -239,7 +230,6 @@ def test_invoice_sent_before_is_not_sent_again(client, monkeypatch):
 
 
 def test_the_procedure_check_is_shown_to_the_user(client, monkeypatch):
-    # RAISE_APPLICATION_ERROR in the procedure: only its own sentence reaches the screen
     fake_database(monkeypatch, [HEADER])
     fake_procedure(monkeypatch, "ORA-20003: Fill the EBS Site, then press Save Matching.\nORA-06512: at line 1")
     response = client.post("/api/matching/7/transfer")

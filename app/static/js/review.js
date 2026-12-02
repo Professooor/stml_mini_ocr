@@ -41,6 +41,8 @@
     var FIELD_KEYS = Object.keys(FIELDS);
 
     var COLUMNS = {
+        po_number: { label: "PO Number", kind: "code" },
+        grn_number: { label: "GRN Number", kind: "code" },
         description: { label: "Description", kind: "text" },
         hs_code: { label: "HS Code", kind: "code", toggle: true },
         uom: { label: "UOM", kind: "text", toggle: true },
@@ -379,23 +381,20 @@
         });
         var summary = { invoices: invoices.length, saved: 0, draft: 0, posted: 0 };
         invoices.forEach(function (item) {
-            var itemStatus = screenStatus(item);
-            if (summary[itemStatus] !== undefined) {
-                summary[itemStatus] += 1;
+            if (summary[item.status] !== undefined) {
+                summary[item.status] += 1;
             }
         });
         var posting = invoice.posting || {};
         return {
             page: invoice.page,
-            status: screenStatus(invoice),
+            status: invoice.status,
             values: values,
             sources: sources,
             line_items: invoice.line_items || [],
             ocrReady: true,
             posting: {
                 enabled: await isPostingEnabled(),
-                posted_at: posting.posted_at || null,
-                staging_id: posting.staging_id || null,
                 last_error: posting.last_error || null
             },
             summary: summary,
@@ -403,13 +402,9 @@
                 index: index + 1,
                 count: invoices.length,
                 pages: invoices.map(function (item) { return item.page; }),
-                statuses: invoices.map(screenStatus)
+                statuses: invoices.map(function (item) { return item.status; })
             }
         };
-    }
-
-    function screenStatus(invoice) {
-        return invoice.transferred === "Y" ? "posted" : invoice.status;
     }
 
     function emptyInvoiceView(pageNumber) {
@@ -710,6 +705,41 @@
         }
     }
 
+    function markPostedPages() {
+        var invoice = state.data.invoice;
+        for (var i = 0; i < invoice.pages.length; i++) {
+            state.pages[invoice.pages[i] - 1].posted = invoice.statuses[i] === "posted";
+        }
+    }
+
+    function nextOpenPage(from, step) {
+        var number = from + step;
+        while (state.pages[number - 1]) {
+            if (!state.pages[number - 1].posted) {
+                return number;
+            }
+            number += step;
+        }
+        return null;
+    }
+
+    function hidePostedPages() {
+        markPostedPages();
+        for (var i = 0; i < state.pages.length; i++) {
+            pageList.children[i].hidden = Boolean(state.pages[i].posted);
+        }
+        if (!state.pages[state.currentPage - 1].posted) {
+            return;
+        }
+        var open = nextOpenPage(0, 1);
+        if (open === null) {
+            window.location.href = App.url("/matching");
+            return;
+        }
+        selectPage(open);
+        loadInvoiceData(open);
+    }
+
     async function goToPage(pageNumber) {
         if (!state.pages[pageNumber - 1] || state.switching) {
             return;
@@ -833,7 +863,79 @@
         field.note.textContent = message;
     }
 
+    /* ---------------- 5b. Totals and line formulas ---------------- */
+
+    function numberOf(text) {
+        var clean = parseNumber(String(text || "").replace("%", ""), false);
+        return clean ? Number(clean) : 0;
+    }
+
+    function money(number) {
+        return formatMoney(number.toFixed(2));
+    }
+
+    function addTotal(box, label, text) {
+        var item = App.el("div", "review-totals__item");
+        item.appendChild(App.el("span", "text-muted", label));
+        item.appendChild(App.el("strong", null, text));
+        box.appendChild(item);
+    }
+
+    function renderTotals() {
+        var lines = 0;
+        var tax = 0;
+        for (var i = 0; i < state.lines.length; i++) {
+            lines += numberOf(state.lines[i].amount);
+            tax += numberOf(state.lines[i].sales_tax);
+        }
+        var discount = numberOf(fields.discount.input.value);
+        var furtherTax = numberOf(fields.further_tax.input.value);
+        var billTotal = numberOf(fields.total_due.input.value);
+        var total = lines + tax + furtherTax - discount;
+
+        var box = byId("review-totals");
+        box.textContent = "";
+        addTotal(box, "Lines", money(lines));
+        addTotal(box, "Sales tax", money(tax));
+        addTotal(box, "Discount", discount ? money(discount) : DASH);
+        addTotal(box, "Further tax", furtherTax ? money(furtherTax) : DASH);
+        addTotal(box, "Total", money(total));
+
+        var result = App.el("div", "review-totals__item");
+        var badge;
+        var reason;
+        if (Math.abs(total - billTotal) <= 1) {
+            badge = App.el("span", "result result--ok");
+            badge.appendChild(App.icon("check", "icon--sm"));
+            badge.appendChild(App.el("span", null, "OK"));
+            reason = "Same as the bill total";
+        } else {
+            badge = App.el("span", "result result--stop");
+            badge.appendChild(App.icon("x", "icon--sm"));
+            badge.appendChild(App.el("span", null, "Stop"));
+            reason = "Bill total is " + money(billTotal);
+        }
+        result.appendChild(badge);
+        result.appendChild(App.el("small", "text-muted", reason));
+        box.appendChild(result);
+    }
+
+    function lineFormulas(row, tr) {
+        var line = state.lines[row];
+        var valueExcl = numberOf(line.amount);
+        var taxRate = numberOf(line.tax_rate);
+        if (!valueExcl || !taxRate) {
+            return;
+        }
+        var salesTax = Math.round(valueExcl * taxRate) / 100;
+        line.sales_tax = salesTax.toFixed(2);
+        line.amount_incl_tax = (valueExcl + salesTax).toFixed(2);
+        tr.querySelector('input[data-col="sales_tax"]').value = formatMoney(line.sales_tax);
+        tr.querySelector('input[data-col="amount_incl_tax"]').value = formatMoney(line.amount_incl_tax);
+    }
+
     function setDirty(dirty) {
+        renderTotals();
         state.dirty = dirty;
         saveState.classList.toggle("is-dirty", dirty);
         saveState.textContent = dirty ? "Unsaved changes" : "";
@@ -866,7 +968,7 @@
         renderLines();
         FIELD_KEYS.forEach(resetNote);
         invoiceStatus.textContent = "";
-        invoiceStatus.appendChild(App.createStatusBadge(isPosted() ? "saved" : data.status));
+        invoiceStatus.appendChild(App.createStatusBadge(data.status));
         reextractButton.hidden = !data.ocrReady;
         setDirty(false);
         updateOcrBanner();
@@ -874,16 +976,12 @@
         updateDocBar();
         syncFormWithPage();
         updateThumbnailStates();
-    }
-
-    function isPosted() {
-        return Boolean(state.data && state.data.status === "posted");
+        hidePostedPages();
     }
 
     function updatePostButton() {
         var enabled = Boolean(state.data && state.data.posting && state.data.posting.enabled);
         var saved = Boolean(state.data && state.data.status === "saved");
-        postButton.hidden = isPosted();
         postButton.disabled = !enabled || !saved || state.dirty || state.posting;
         if (!enabled) {
             postButton.title = "Posting to matching is not set up in this project.";
@@ -897,29 +995,8 @@
     }
 
     function applyPostingState() {
-        var posted = isPosted();
         var posting = (state.data && state.data.posting) || {};
-        panelDetails.classList.toggle("is-posted", posted);
-        panelDetails.querySelectorAll("input, select, textarea").forEach(function (input) {
-            if (input.closest(".column-menu")) {
-                return;
-            }
-            input.readOnly = posted;
-            if (input.type === "checkbox" || input.tagName === "SELECT") {
-                input.disabled = posted;
-            }
-        });
-        addLineButton.disabled = true;
-        addLineButton.title = "This project does not store line items yet.";
-        saveDraftButton.hidden = posted;
-        saveChangesButton.hidden = posted;
-        reextractButton.hidden = posted || !(state.data && state.data.ocrReady);
-        if (posted) {
-            clearActiveInput();
-            saveState.textContent = "Transferred" +
-                (posting.staging_id ? " · ID " + posting.staging_id : "") +
-                (posting.posted_at ? " · " + App.formatRelativeTime(posting.posted_at) : "");
-        } else if (posting.last_error && state.data.status === "saved" && !state.dirty) {
+        if (posting.last_error && state.data.status === "saved" && !state.dirty) {
             saveState.textContent = "Not transferred: " + posting.last_error;
         }
         updatePostButton();
@@ -986,7 +1063,6 @@
             checkCell.appendChild(check);
             row.appendChild(checkCell);
             row.appendChild(App.el("td", "line-table__serial", index + 1));
-            row.appendChild(App.el("td", "line-table__po"));
             COLUMN_KEYS.forEach(function (key) {
                 var cell = App.el("td");
                 cell.setAttribute("data-col", key);
@@ -997,16 +1073,30 @@
         });
         var count = state.lines.length;
         showLinePo();
+        renderTotals();
         lineEmpty.hidden = count !== 0;
         lineCount.textContent = count ? count + (count === 1 ? " item" : " items") : "";
         updateLineSelection();
     }
 
+    function splitNumbers(text) {
+        text = text.replace(/,/g, " ").trim();
+        if (text === "") {
+            return [];
+        }
+        return text.split(/\s+/);
+    }
+
     function showLinePo() {
-        var poNumber = fields.po_number.input.value.trim();
-        lineBody.querySelectorAll(".line-table__po").forEach(function (cell) {
-            cell.textContent = poNumber || DASH;
-        });
+        var numbers = splitNumbers(fields.po_number.input.value);
+        var inputs = lineBody.querySelectorAll('input[data-col="po_number"]');
+        for (var i = 0; i < inputs.length; i++) {
+            var shown = numbers[i];
+            if (numbers.length === 1) {
+                shown = numbers[0];
+            }
+            inputs[i].placeholder = shown || DASH;
+        }
     }
 
     function updateLineSelection() {
@@ -1064,7 +1154,7 @@
     }
 
     function isFillable(description) {
-        return !isPosted() && Boolean(description) && description.kind !== "select";
+        return Boolean(description) && description.kind !== "select";
     }
 
     function setActiveInput(input) {
@@ -1314,7 +1404,6 @@
         updatePostButton();
         try {
             var posted = await postToDatabase(state.data.page);
-            state.data.status = "posted";
             var scId = posted && posted.posting ? posted.posting.staging_id : null;
             window.location.href = App.url(scId ? "/matching/" + scId : "/matching");
         } catch (error) {
@@ -1453,8 +1542,8 @@
         }
         window.history.replaceState(null, "", "#page=" + pageNumber);
         pageTitle.textContent = "Page " + pageNumber + " of " + state.pages.length;
-        prevPageButton.disabled = pageNumber <= 1;
-        nextPageButton.disabled = pageNumber >= state.pages.length;
+        prevPageButton.disabled = nextOpenPage(pageNumber, -1) === null;
+        nextPageButton.disabled = nextOpenPage(pageNumber, 1) === null;
         syncFormWithPage();
         loadPageImage(page);
         loadPageOcr(pageNumber);
@@ -1866,8 +1955,13 @@
     lineBody.addEventListener("input", function (event) {
         var input = event.target;
         if (input.hasAttribute("data-col")) {
-            state.lines[Number(input.getAttribute("data-row"))][input.getAttribute("data-col")] = input.value;
+            var row = Number(input.getAttribute("data-row"));
+            var key = input.getAttribute("data-col");
+            state.lines[row][key] = input.value;
             input.classList.remove("is-invalid");
+            if (key === "amount" || key === "tax_rate") {
+                lineFormulas(row, input.closest("tr"));
+            }
             setDirty(true);
         }
     });
@@ -1940,8 +2034,8 @@
             goToPage(Number(button.getAttribute("data-page-number")));
         }
     });
-    prevPageButton.addEventListener("click", function () { goToPage(state.currentPage - 1); });
-    nextPageButton.addEventListener("click", function () { goToPage(state.currentPage + 1); });
+    prevPageButton.addEventListener("click", function () { goToPage(nextOpenPage(state.currentPage, -1)); });
+    nextPageButton.addEventListener("click", function () { goToPage(nextOpenPage(state.currentPage, 1)); });
 
     pageImage.addEventListener("load", function () {
         viewerPage.classList.remove("is-loading");
@@ -2086,12 +2180,12 @@
             return;
         }
         var key = event.key;
-        if ((key === "ArrowLeft" || key === "PageUp") && state.currentPage > 1) {
+        if ((key === "ArrowLeft" || key === "PageUp") && nextOpenPage(state.currentPage, -1) !== null) {
             event.preventDefault();
-            goToPage(state.currentPage - 1);
-        } else if ((key === "ArrowRight" || key === "PageDown") && state.currentPage < state.pages.length) {
+            goToPage(nextOpenPage(state.currentPage, -1));
+        } else if ((key === "ArrowRight" || key === "PageDown") && nextOpenPage(state.currentPage, 1) !== null) {
             event.preventDefault();
-            goToPage(state.currentPage + 1);
+            goToPage(nextOpenPage(state.currentPage, 1));
         } else if (key === "+" || key === "=") {
             zoomBy(ZOOM_STEP);
         } else if (key === "-") {

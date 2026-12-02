@@ -1,4 +1,3 @@
-"""Reading fields and line items from OCR lines (no server, no OCR models needed)."""
 from app.services import invoice_extraction_service as extraction
 from conftest import BILL_PAGE, line
 
@@ -7,7 +6,7 @@ def test_dates_become_iso():
     assert extraction.normalize_date("13/07/2026") == "2026-07-13"
     assert extraction.normalize_date("July 08, 2026") == "2026-07-08"
     assert extraction.normalize_date("31-Jul-26") == "2026-07-31"
-    assert extraction.normalize_date("31/02/2026") is None          # 31 February does not exist
+    assert extraction.normalize_date("31/02/2026") is None
     assert extraction.normalize_date("Reference No.") is None
 
 
@@ -48,7 +47,6 @@ def test_page_without_a_table_has_no_line_items():
 
 
 def test_the_next_label_is_not_a_value():
-    # OCR missed the invoice number, so the line to the right is the date label: leave the field empty.
     lines = [line("Invoice #:", 100, 100, 200, 130), line("DATED: 22/07/2026", 300, 102, 520, 132)]
     assert extraction.extract_fields(lines)["invoice_number"] is None
     assert extraction.normalize_code("GST #: 1999-9999-999-99") is None
@@ -65,14 +63,12 @@ def test_one_item_written_on_two_table_lines():
     ]
     items = extraction.extract_line_items(lines)
     assert len(items) == 1
-    assert items[0]["description"] == "Sticker Label Size 54mm x 34mm"     # serial number dropped, lines joined
+    assert items[0]["description"] == "Sticker Label Size 54mm x 34mm"
     assert items[0]["amount_incl_tax"] == "590.00"
-    assert items[0]["sales_tax"] == "90.00"                              # incl. tax minus amount
+    assert items[0]["sales_tax"] == "90.00"
 
 
 def test_header_amounts_come_from_the_bills_total_row():
-    # No "Value excl. Tax" label at the top: the header amounts are read from the bill's own TOTAL row,
-    # never by adding up the line items.
     lines = [
         line("Description", 100, 300, 260, 325), line("Qty", 400, 300, 450, 325),
         line("Amount", 650, 300, 750, 325), line("Sales Tax", 800, 300, 900, 325), line("Total Incl", 950, 300, 1060, 325),
@@ -86,7 +82,7 @@ def test_header_amounts_come_from_the_bills_total_row():
     assert fields["tax"] == "180"
     assert fields["total_due"] == "1180"
     assert fields["total_quantity"] == "10"
-    assert len(extraction.extract_line_items(lines)) == 1      # the TOTAL row is not a line item
+    assert len(extraction.extract_line_items(lines)) == 1
 
 
 def test_comma_read_instead_of_a_dot():
@@ -97,7 +93,6 @@ def test_comma_read_instead_of_a_dot():
 
 
 def test_value_whose_box_touches_the_label():
-    # OCR boxes overlap a little: 'Invoice #' ends at x=200 and '335' starts at x=195.
     lines = [line("Invoice #", 108, 299, 200, 320), line("335", 195, 300, 250, 322),
              line("DATED: 22/07/2026", 826, 301, 1008, 327)]
     fields = extraction.extract_fields(lines)
@@ -106,13 +101,12 @@ def test_value_whose_box_touches_the_label():
 
 
 def test_our_own_tax_numbers_are_not_the_suppliers(monkeypatch):
-    # The buyer (our company) is printed on the bill too; its NTN / STRN must not land in the Supplier fields.
     monkeypatch.setattr(extraction.config, "BUYER_TAX_NUMBERS", ["7654321", "1999999999999"])
     lines = [
-        line("NTN:7654321 |STRN:1999999999999", 100, 100, 500, 130),       # buyer, written first
-        line("N.T.N. 2541416-0", 100, 200, 400, 230),                      # supplier
+        line("NTN:7654321 |STRN:1999999999999", 100, 100, 500, 130),
+        line("N.T.N. 2541416-0", 100, 200, 400, 230),
         line("SALES TAX REG. NO. 02-04-5605-004-46", 100, 300, 600, 330),
-        line("STN L9-99-9999-999-99", 100, 400, 500, 430),                  # buyer, OCR read 1 as L
+        line("STN L9-99-9999-999-99", 100, 400, 500, 430),
     ]
     fields = extraction.extract_fields(lines)
     assert fields["supplier_ntn"] == "2541416-0"
@@ -169,9 +163,9 @@ def test_supplier_details_block():
 
 
 def test_thousands_dots_read_by_ocr():
-    assert extraction.normalize_amount("369.201.35") == "369201.35"     # OCR read the commas as dots
+    assert extraction.normalize_amount("369.201.35") == "369201.35"
     assert extraction.normalize_amount("12.50") == "12.50"
-    assert extraction.normalize_amount("31,200.005,616.00") == "616.00"  # two numbers run together: unchanged
+    assert extraction.normalize_amount("31,200.005,616.00") == "616.00"
 
 
 def test_label_at_the_end_of_a_line():
@@ -207,7 +201,7 @@ def test_table_header_and_total_misread_by_ocr():
     for quantity in ["Ouantity", "Qsantity", "Q.antity", "Q. antity", "Cu antity"]:
         lines = [
             line(quantity, 100, 100, 160, 120), line("Description", 200, 100, 300, 120), line("Value", 500, 100, 560, 120),
-            line("4", 650, 104, 660, 116),                                   # a stray number in the header row
+            line("4", 650, 104, 660, 116),
             line("10", 110, 140, 130, 160), line("Printed Label", 200, 140, 320, 160), line("1000.00", 500, 140, 580, 160),
             line("Totai", 100, 180, 150, 200), line("1000.00", 500, 180, 580, 200),
         ]
@@ -215,7 +209,7 @@ def test_table_header_and_total_misread_by_ocr():
         assert len(items) == 1, quantity
         assert items[0]["quantity"] == "10" and items[0]["amount"] == "1000.00"
         assert extraction.extract_fields(lines)["subtotal"] == "1000.00"
-    assert not extraction.looks_like("metal", "total")                     # a short word may differ by 1 letter only
+    assert not extraction.looks_like("metal", "total")
 
 
 def test_amount_label_misread_by_ocr():
@@ -225,11 +219,10 @@ def test_amount_label_misread_by_ocr():
     fields = extraction.extract_fields(lines)
     assert fields["subtotal"] == "12788.00"
     assert fields["tax"] == "2301.84"
-    assert extraction.text_after_misread_label("Sales Tax Reg No 12", "sales tax @") is None   # only plain-word labels
+    assert extraction.text_after_misread_label("Sales Tax Reg No 12", "sales tax @") is None
 
 
 def bill_with_one_item(ocr_tax):
-    """A bill whose table header OCR could not read; the summary tax was misread as ocr_tax."""
     return [
         line("Self Adhesive Sticker", 54, 282, 115, 295), line("Label", 54, 294, 72, 301),
         line("HS Code: 411.4300", 53, 301, 101, 311), line("Qty: 5.000", 223, 288, 246, 295),
@@ -257,7 +250,7 @@ def test_swapped_subtotal_and_tax_are_fixed_by_the_total_row():
 
 def test_one_item_from_the_total_row_when_the_header_is_unreadable():
     items = extraction.extract_line_items(bill_with_one_item("2,185.92"))
-    assert items == [{"description": "Self Adhesive Sticker Label", "hs_code": "", "uom": "", "quantity": "5.000",
+    assert items == [{"po_number": "", "grn_number": "", "description": "Self Adhesive Sticker Label", "hs_code": "", "uom": "", "quantity": "5.000",
                       "rate": "", "amount": "12144.00", "tax_rate": "18", "sales_tax": "2185.92",
                       "amount_incl_tax": "14329.92"}]
 
@@ -283,7 +276,7 @@ def test_total_row_is_not_used_when_further_tax_does_not_fit():
              line("TOTAL", 100, 300, 140, 320), line("10000", 300, 300, 350, 320), line("1800", 400, 300, 450, 320),
              line("11800", 500, 300, 550, 320)]
     fields = extraction.extract_fields(lines)
-    assert fields["total_due"] == "12280"                    # not replaced by 11800 (that would not add up either)
+    assert fields["total_due"] == "12280"
 
 
 def test_misread_subtotal_label_is_not_the_total_due():
@@ -306,7 +299,6 @@ def test_header_value_with_words_is_not_a_single_item():
 
 
 def grandsons_bill():
-    """A bill whose numbers sit at the top of the cell and the description under them; no tax columns."""
     return [
         line("Value Excluding", 516, 270, 601, 289), line("Rate", 470, 279, 500, 298),
         line("Sales Tax", 532, 284, 587, 301), line("Quantity", 386, 286, 431, 300),
@@ -325,7 +317,7 @@ def test_item_split_over_two_rows_is_one_item_with_hs_code_and_unit():
     items = extraction.extract_line_items(grandsons_bill())
     assert len(items) == 1
     item = items[0]
-    assert item["description"] == "606-Cor00184-01,Packaging Cord Local"   # no 'S.', 'No.', '1' or HS code in it
+    assert item["description"] == "606-Cor00184-01,Packaging Cord Local"
     assert (item["hs_code"], item["uom"], item["quantity"]) == ("5808.1000", "Mtr", "13518.00")
     assert (item["rate"], item["amount"]) == ("2.5000", "33795.00")
 
@@ -357,7 +349,6 @@ def test_total_row_without_the_word_total_is_not_an_item():
 
 
 def test_total_row_with_total_quantity_is_not_an_item():
-    # 13 + 92 = 105 and 728 + 5152 = 5880: the row under the items is their total, printed without "Total".
     lines = [line("QTY", 867, 599, 898, 619), line("Rate", 925, 599, 961, 618), line("AMOUNT EXTAX", 979, 590, 1041, 625),
              line("ITEM DESCRIPTION", 598, 601, 718, 617),
              line("Inlay card", 471, 648, 544, 662), line("13", 873, 645, 892, 663), line("56", 933, 644, 954, 663),
@@ -370,7 +361,6 @@ def test_total_row_with_total_quantity_is_not_an_item():
 
 
 def test_total_word_printed_under_its_numbers():
-    # "Total" sits a little lower than its numbers, so OCR puts it on a row of its own.
     lines = [line("Qty", 730, 901, 769, 929), line("Rate", 811, 902, 858, 925), line("Excl Val", 898, 901, 976, 924),
              line("Tax Val.", 1085, 896, 1165, 920), line("Incl Val.", 1406, 892, 1485, 915),
              line("Description", 342, 908, 452, 932),
@@ -393,7 +383,6 @@ def test_sales_tax_at_without_a_space():
 
 
 def test_supplier_address_next_to_address_label_on_the_supplier_side():
-    # Seller and buyer blocks side by side, both with "Address:". The supplier's is on the left.
     lines = [line("Seller Information", 281, 482, 484, 506), line("Buyer Information", 1089, 475, 1298, 505),
              line("Bussiness Name:", 89, 563, 245, 583), line("HAFIZ TRADERS & PACKAGES", 293, 561, 556, 583),
              line("Bussiness Name:", 872, 560, 1026, 580), line("SAPPHIRE TEXTILE MILLS LIMITED", 1078, 556, 1383, 579),
@@ -433,7 +422,6 @@ def test_supplier_tax_numbers_in_other_shapes():
 
 
 def test_fbr_number_is_never_the_invoice_number():
-    # HI Q Suppliers: "Ref No" is their invoice number, "InvNo" is FBR's digital invoice number.
     lines = [line("Ref No: SAPP-03-462", 882, 424, 1117, 452),
              line("InvNo:3530193690749DI9AUK79022454", 885, 530, 1326, 559)]
     fields = extraction.extract_fields(lines)
@@ -465,7 +453,6 @@ def test_more_labels_seen_on_the_uploaded_bills():
 
 
 def test_global_industrial_bill():
-    # Name in a logo on two lines, STRN as "Registration No", tax as '18% GST', totals 'TOTAL:' + 'G.Total'.
     lines = [line("GLOBAL INDUSTRIAL", 533, 323, 1131, 384), line("BUSINESS CORPORATION", 649, 386, 1020, 418),
              line("Global Industrial Business", 160, 546, 614, 582), line("Corporation", 160, 587, 370, 622),
              line("Din Cottage 1st Floor 4-Egerton Rd Behind National", 158, 618, 758, 656),
@@ -493,7 +480,7 @@ def test_total_quantity_added_up_from_the_items():
     assert fields["total_quantity"] == "732"
     fields = {"total_quantity": None}
     extraction.fill_total_quantity_from_items(fields, [{"quantity": "63.00"}, {"quantity": ""}])
-    assert fields["total_quantity"] is None                 # one item without a quantity: leave it empty
+    assert fields["total_quantity"] is None
 
 
 def test_supplier_name_and_address_heading():
@@ -509,27 +496,23 @@ def test_heading_words_written_under_each_other_make_one_column():
              line("2.00", 320, 262, 345, 277), line("22,500.00", 355, 262, 401, 276),
              line("45,000.00", 420, 261, 466, 275), line("8,100.00", 503, 260, 544, 274)]
     item = extraction.extract_line_items(lines)[0]
-    assert (item["amount"], item["sales_tax"]) == ("45000.00", "8100.00")     # 'G.S.T. Payable Amount' is the tax
+    assert (item["amount"], item["sales_tax"]) == ("45000.00", "8100.00")
 
 
 def test_total_exlc_heading_is_value_excl_tax():
-    # Some bills print "Total Exlc." (sic) next to "Total Incl. GST".
     assert extraction.column_name("Total Exlc.") == "amount"
     assert extraction.column_name("Total Incl. GST") == "amount_incl_tax"
 
 
 def test_words_in_the_hs_code_column_are_the_description():
-    # The bill's description was read into the HS code column; the description column stayed empty.
     item = {"hs_code": "MACHINE CIL (WHITE OIL)", "description": ""}
     extraction.fix_item(item)
     assert item["hs_code"] == ""
     assert item["description"] == "MACHINE CIL (WHITE OIL)"
-    # A real HS code stays where it is.
     item = {"hs_code": "9606.1000", "description": "ZIP HIDDEN WHITE 19"}
     extraction.fix_item(item)
     assert item["hs_code"] == "9606.1000"
     assert item["description"] == "ZIP HIDDEN WHITE 19"
-    # The code with the description after it is still split as before.
     item = {"hs_code": "4819.1000MATT LAMINATE", "description": ""}
     extraction.fix_item(item)
     assert item["hs_code"] == "4819.1000"
@@ -552,4 +535,4 @@ def test_total_heading_printed_lower_with_rates_under_it_is_not_the_total_row():
              line("5,133.00", 1063, 530, 1126, 548)]
     item = extraction.extract_line_items(lines)[0]
     assert (item["quantity"], item["uom"], item["rate"], item["amount"]) == ("10.00", "NOS", "435.00", "4350.00")
-    assert (item["sales_tax"], item["amount_incl_tax"]) == ("783.00", "5133.00")      # 'FUR. TAX' is not the sales tax
+    assert (item["sales_tax"], item["amount_incl_tax"]) == ("783.00", "5133.00")

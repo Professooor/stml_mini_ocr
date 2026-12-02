@@ -252,7 +252,8 @@
                                                 <input type="checkbox" id="line-select-all" aria-label="Select all line items">
                                             </th>
                                             <th scope="col" class="line-table__serial">#</th>
-                                            <th scope="col" class="line-table__po">PO Number</th>
+                                            <th scope="col" data-col="po_number">PO Number</th>
+                                            <th scope="col" data-col="grn_number">GRN Number</th>
                                             <th scope="col" data-col="description">Description</th>
                                             <th scope="col" data-col="hs_code">HS Code</th>
                                             <th scope="col" data-col="uom">UOM</th>
@@ -295,6 +296,13 @@
                                     </div>
                                 </div>
                             </div>
+                        </section>
+
+                        <section class="card review-totals-card">
+                            <div class="card__header">
+                                <h2 class="card__title"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>Totals</h2>
+                            </div>
+                            <div class="review-totals" id="review-totals"></div>
                         </section>
                     </div>
 

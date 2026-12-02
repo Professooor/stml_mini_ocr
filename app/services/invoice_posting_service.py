@@ -49,14 +49,14 @@ RETURNING SC_ID INTO :new_sc_id"""
 INSERT_LINE_SQL = """
 INSERT INTO {owner}AP_INV_SCAN_L (
     SC_LINE_ID, SC_ID, SC_LINE_NO,
-    SC_PO_NUMBER, SC_DESC, SC_HS_CODE, SC_UOM, SC_QUANTITY, SC_UNIT_PRICE,
+    SC_PO_NUMBER, SC_GRN_NUMBER, SC_DESC, SC_HS_CODE, SC_UOM, SC_QUANTITY, SC_UNIT_PRICE,
     SC_VALUE_EXCL_TAX, SC_TAX_RATE, SC_SALES_TAX, SC_VALUE_INCL_TAX,
     SC_LINE_SOURCE, SC_SOURCE_PAGE,
     TRANSFERRED_BY, TRANSFERRED_DATE,
     CREATED_BY, CREATION_DATE, LAST_UPDATED_BY, LAST_UPDATE_DATE, LAST_UPDATE_LOGIN
 ) VALUES (
     {owner}AP_INV_SCAN_L_S.NEXTVAL, :sc_id, :line_no,
-    :po_number, :line_desc, :hs_code, :uom, :quantity, :unit_price,
+    :po_number, :sc_grn_number, :line_desc, :hs_code, :uom, :quantity, :unit_price,
     :value_excl_tax, :tax_rate, :sales_tax, :value_incl_tax,
     :line_source, :source_page,
     :user_id, SYSDATE,
@@ -87,6 +87,8 @@ HEADER_FIELD_TO_BIND = {
 }
 
 LINE_FIELD_TO_BIND = {
+    "po_number": "po_number",
+    "grn_number": "sc_grn_number",
     "description": "line_desc",
     "hs_code": "hs_code",
     "uom": "uom",
@@ -114,6 +116,8 @@ HEADER_TEXT_LIMITS = {
     "currency": ("Currency", 15),
 }
 LINE_TEXT_LIMITS = {
+    "po_number": ("PO number", 50),
+    "grn_number": ("GRN number", 30),
     "description": ("Description", 500),
     "hs_code": ("HS Code", 12),
     "uom": ("UOM", 30),
@@ -222,15 +226,25 @@ def make_lines(line_items, extracted_items, header):
     for item in line_items:
         line_no += 1
         line = {"sc_id": None, "line_no": line_no}
-        line["po_number"] = header["po_number"]
         for field, bind in LINE_FIELD_TO_BIND.items():
             line[bind] = to_oracle_value(field, item.get(field))
+        if not line["po_number"]:
+            line["po_number"] = po_for_line(header["po_number"], line_no)
         line["line_source"] = find_line_source(item, line_no, extracted_items)
         line["source_page"] = header["first_page"]
         line["user_id"] = header["user_id"]
         line["login_id"] = header["login_id"]
         lines.append(line)
     return lines
+
+
+def po_for_line(header_po, line_no):
+    po_numbers = (header_po or "").replace(",", " ").split()
+    if len(po_numbers) == 1:
+        return po_numbers[0]
+    if line_no <= len(po_numbers):
+        return po_numbers[line_no - 1]
+    return None
 
 
 def find_line_source(item, line_no, extracted_items):

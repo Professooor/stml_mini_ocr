@@ -76,6 +76,7 @@ CREATE TABLE STM_CUST.AP_INV_SCAN_L
     SC_LINE_ID                NUMBER,
     SC_LINE_NO                NUMBER,
     SC_PO_NUMBER              VARCHAR2 (50 CHAR),
+    SC_GRN_NUMBER             VARCHAR2 (30 CHAR),
     PO_NUMBER                 VARCHAR2 (50 CHAR),
     PO_LINE_NUMBER            NUMBER,
     PO_HEADER_ID              NUMBER,

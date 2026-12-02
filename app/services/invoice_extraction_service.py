@@ -26,6 +26,8 @@ HEADER_FIELDS = (
 )
 
 LINE_FIELDS = (
+    "po_number",
+    "grn_number",
     "description",
     "hs_code",
     "uom",

@@ -1,7 +1,3 @@
-"""The whole path with the real OCR models: upload -> convert -> OCR -> invoice data.
-
-Skipped when the models folder is missing (for example on a machine where it was not copied yet).
-"""
 import time
 
 import pytest
@@ -19,7 +15,7 @@ def test_real_ocr_reads_a_bill(client):
     assert client.post(f"/api/documents/{document_id}/convert?dpi=200").status_code == 200
     assert client.post(f"/api/documents/{document_id}/ocr").status_code == 200
 
-    for _ in range(120):                                  # wait up to 2 minutes for the OCR worker
+    for _ in range(120):
         status = client.get(f"/api/documents/{document_id}/ocr").json()["data"]["ocr_status"]
         if status in ("done", "failed"):
             break

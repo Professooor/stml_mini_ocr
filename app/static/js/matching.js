@@ -148,6 +148,7 @@
         { key: "sc_po_number", label: "PO Number" },
         { key: "ebs_po_number", label: "EBS PO Number", lov: "po" },
         { key: "ebs_po_line_number", label: "EBS PO Line Number", lov: "po_line" },
+        { key: "sc_grn_number", label: "GRN Number" },
         { key: "ebs_grn_number", label: "EBS GRN Number", lov: "grn" },
         { key: "sc_desc", label: "Description" },
         { key: "ebs_item_description", label: "EBS Item Description" },
@@ -471,18 +472,26 @@
     }
 
     function matchGrn(line) {
-        var quantity = Number(line.sc_quantity);
-        if (!line.ebs_po_line_id || line.ebs_rcv_transaction_id || !quantity) {
+        if (!line.ebs_po_line_id || line.ebs_rcv_transaction_id) {
             return;
         }
-        var found = [];
-        line.grnRow.lov.forEach(function (grn) {
-            if (Number(grn.grn_quantity) === quantity) {
-                found.push(grn);
+        var scanned = String(line.sc_grn_number || "").trim();
+        var quantity = Number(line.sc_quantity);
+        var sameNumber = [];
+        var sameQuantity = [];
+        for (var i = 0; i < line.grnRow.lov.length; i++) {
+            var grn = line.grnRow.lov[i];
+            if (scanned !== "" && String(grn.grn_number) === scanned) {
+                sameNumber.push(grn);
             }
-        });
-        if (found.length === 1) {
-            fillFromGrn(line, found[0]);
+            if (quantity && Number(grn.grn_quantity) === quantity) {
+                sameQuantity.push(grn);
+            }
+        }
+        if (sameNumber.length === 1) {
+            fillFromGrn(line, sameNumber[0]);
+        } else if (sameQuantity.length === 1) {
+            fillFromGrn(line, sameQuantity[0]);
         }
     }
 

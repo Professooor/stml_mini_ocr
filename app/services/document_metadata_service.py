@@ -47,9 +47,9 @@ def review_summary(document_dir):
     if not path.exists():
         return None
     invoices = storage_service.read_json(path).get("invoices", [])
-    saved = sum(1 for item in invoices if item.get("status") == "saved")
+    posted = sum(1 for item in invoices if item.get("status") == "posted")
+    saved = sum(1 for item in invoices if item.get("status") == "saved") + posted
     draft = sum(1 for item in invoices if item.get("status") == "draft")
-    posted = sum(1 for item in invoices if item.get("transferred") == "Y" or item.get("status") == "posted")
     if invoices and saved == len(invoices):
         status = "saved"
     elif saved or draft:

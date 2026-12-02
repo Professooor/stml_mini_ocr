@@ -1513,6 +1513,11 @@ select.form-input {
     min-width: 96px;
 }
 
+.line-table th[data-col="po_number"],
+.line-table th[data-col="grn_number"] {
+    min-width: 120px;
+}
+
 .line-table th[data-col="uom"] {
     min-width: 72px;
 }
@@ -1633,26 +1638,6 @@ select.form-input {
     cursor: not-allowed;
 }
 
-#panel-details.is-posted .invoice-form,
-#panel-details.is-posted .line-items tbody,
-#panel-details.is-posted #delete-lines,
-#panel-details.is-posted #add-line {
-    pointer-events: none;
-}
-
-#panel-details.is-posted .invoice-form input,
-#panel-details.is-posted .invoice-form select,
-#panel-details.is-posted .invoice-form textarea,
-#panel-details.is-posted .line-items tbody input {
-    background: transparent;
-    cursor: default;
-}
-
-#panel-details.is-posted #add-line,
-#panel-details.is-posted #delete-lines {
-    opacity: 0.45;
-}
-
 /* ---------- Document bar ---------- */
 .doc-bar {
     display: flex;
@@ -1743,8 +1728,53 @@ select.form-input {
     }
 }
 
-.line-table td.line-table__po {
-    padding: 3px 10px;
-    color: var(--text-2);
+.review-totals {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 14px;
+    padding: 16px;
+}
+
+.review-totals-card {
+    margin-top: 16px;
+}
+
+.review-totals-card > .card__header {
+    padding: 8px 14px;
+}
+
+.review-totals-card > .card__header .card__title {
+    font-size: 13px;
+}
+
+.review-totals__item {
+    display: grid;
+    gap: 3px;
+    justify-items: start;
+    align-content: start;
+}
+
+.result {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 0 7px 0 5px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-full);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.4;
     white-space: nowrap;
+}
+
+.result--ok {
+    border-color: var(--success-border);
+    background: var(--success-soft);
+    color: var(--success);
+}
+
+.result--stop {
+    border-color: var(--danger-border);
+    background: var(--danger-soft);
+    color: var(--danger);
 }
