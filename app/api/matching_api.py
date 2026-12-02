@@ -87,10 +87,14 @@ def release_lock(request: Request, sc_id: int):
 def save_invoice(request: Request, sc_id: int,
                  batch_name: str = Body(..., embed=True), vendor_name: str = Body("", embed=True),
                  vendor_site_code: str = Body("", embed=True), currency_code: str = Body("", embed=True),
-                 lines: list[dict] = Body([], embed=True)):
+                 lines: list[dict] = Body([], embed=True), ntn: str = Body("", embed=True),
+                 strn: str = Body("", embed=True), invoice_num: str = Body("", embed=True),
+                 invoice_date: str = Body("", embed=True), fbr_invoice_no: str = Body("", embed=True)):
     username, token = who_is_asking(request)
     matching_lock_service.take_lock(sc_id, username, token)
-    data = matching_service.save_invoice(sc_id, batch_name, vendor_name, vendor_site_code, currency_code, lines)
+    typed = {"ntn": ntn.strip(), "strn": strn.strip(), "invoice_num": invoice_num.strip(),
+             "invoice_date": invoice_date.strip(), "fbr_invoice_no": fbr_invoice_no.strip()}
+    data = matching_service.save_invoice(sc_id, batch_name, vendor_name, vendor_site_code, currency_code, lines, typed)
     return success(data, "Invoice saved")
 
 

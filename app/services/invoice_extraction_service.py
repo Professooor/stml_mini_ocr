@@ -14,7 +14,6 @@ HEADER_FIELDS = (
     "invoice_date",
     "fbr_invoice_number",
     "po_number",
-    "gate_pass_number",
     "currency",
     "subtotal",
     "tax",
@@ -42,50 +41,64 @@ LINE_FIELDS = (
 
 # ---------- 2. The labels printed before each value, in the form's order ----------
 
-VENDOR_NAME_LABELS = ["supplier's name", "supplier name", "suppliers name", "seller's name", "seller name",
-                      "vendor name"]
-SUPPLIER_BLOCK_LABELS = ["supplier's details", "supplier details", "supplier info", "seller's details",
-                         "seller details", "seller info", "seller's particulars", "seller particulars",
-                         "supplier's particulars", "supplier particulars"]
+# Form field: Supplier Name
+SUPPLIER_NAME_LABELS = ["supplier's name", "supplier name", "suppliers name", "seller's name", "seller name",
+                        "vendor name"]
+# Form field: Supplier Address (the heading above the supplier's address block)
+SUPPLIER_ADDRESS_LABELS = ["supplier's details", "supplier details", "supplier info", "seller's details",
+                           "seller details", "seller info", "seller's particulars", "seller particulars",
+                           "supplier's particulars", "supplier particulars"]
+# Form field: Supplier NTN
 SUPPLIER_NTN_LABELS = ["ntn number", "ntn", "n.t.n", "cnic/ntn", "strn: ntn", "strn:ntn", "national tax"]
+# Form field: Supplier STRN
 SUPPLIER_STRN_LABELS = ["sales tax registration", "sales tax reg", "sales taxreg", "salestax reg", "salestaxreg",
                         "sale: tax reg", "sales tax no", "s.tax.reg no", "s.tax reg no", "s.tax no", "registration no",
                         "sales tax #", "st registration", "st reg", "s/t reg", "s.t.r.n", "strn", "stn", "gst",
                         "cst:"]
 
+# Form field: Invoice Number
 INVOICE_NUMBER_LABELS = ["invoice number", "invoice no", "invoice #", "invoice#", "invoice:", "inv no", "inv. no", "inv.#",
                          "stinv no",
                          "inv #", "inv#", "st inv no", "gst inv", "c inv", "bill no", "bill #",
                          "involce no", "invaice no", "invaice #", "imvoice #"]
-REFERENCE_NUMBER_LABELS = ["ref no", "ref. no", "ref #"]
+INVOICE_NUMBER_REF_LABELS = ["ref no", "ref. no", "ref #"]
+# Form field: Invoice Date
 INVOICE_DATE_LABELS = ["invoice date", "involce date", "inveice date", "invaice date", "dated", "date"]
+# Form field: FBR Invoice Number
 FBR_INVOICE_NUMBER_LABELS = ["fbr invoice #", "fbr invoice no", "fbr invoice", "fbrinvoice", "fbr lnvoice", "fbr inv",
                              "fbr #", "fbr no", "fer inv", "feir inv", "ferinv", "pral invoice #", "irn",
                              "digital invoice", "digita! invoice", "pral invoice number", "pralinvoice number"]
+# Form field: PO Number
 PO_NUMBER_LABELS = ["purchase order", "po number", "p.o. no", "p.o no", "po. no", "po no", "p o no", "p.o. #",
                     "p.o #", "p.o.#", "po #", "po#", "po.#", "po ref", "p/o", "party po", "customer po", "po-",
                     "contract #", "contract no"]
-GATE_PASS_NUMBER_LABELS = ["gate pass", "gatepass"]
 
-SUBTOTAL_LABELS = ["total value excl", "total (excl", "total excl", "value excluding", "value excl", "amount excl",
-                   "amount exclusive", "value before tax", "goods value", "sub total", "subtotal", "gross sale",
-                   "gross total", "net total"]
-TAX_LABELS = ["st amount", "st amoust", "sales tax amount", "tax amount", "total sales tax", "total gst", "value of sales tax", "add s. tax",
-              "sales tax @", "sales tax@", "sales tax :", "sales tax:", "sales tax (", "gst (", "s.tax @",
-              "gst:", "gst :"]
-TOTAL_DUE_LABELS = ["grand total", "amount due", "net tax inclusive value", "net invoice value", "invoice total",
-                    "invocie total", "total inc. tax", "total inc.tax", "total (incl", "value tax inclusive",
-                    "value including", "total amount", "amount payable", "net payable", "g.total", "** total", "total:",
-                    "total"]
-SALES_TAX_RATE_LABELS = ["sales tax @", "add s. tax", "gst @", "gst (", "sales tax (", "s.tax @", "sales tax rate",
-                         "st rate", "sales tax :", "sales tax:", "sale tax", "@"]
+# Form field: Value excl. Tax
+VALUE_EXCL_TAX_LABELS = ["total value excl", "total (excl", "total excl", "value excluding", "value excl", "amount excl",
+                         "amount exclusive", "value before tax", "goods value", "sub total", "subtotal", "gross sale",
+                         "gross total", "net total"]
+# Form field: Sales Tax
+SALES_TAX_LABELS = ["st amount", "st amoust", "sales tax amount", "tax amount", "total sales tax", "total gst", "value of sales tax", "add s. tax",
+                    "sales tax @", "sales tax@", "sales tax :", "sales tax:", "sales tax (", "gst (", "s.tax @",
+                    "gst:", "gst :"]
+# Form field: Total incl. Tax
+TOTAL_INCL_TAX_LABELS = ["grand total", "amount due", "net tax inclusive value", "net invoice value", "invoice total",
+                         "invocie total", "total inc. tax", "total inc.tax", "total (incl", "value tax inclusive",
+                         "value including", "total amount", "amount payable", "net payable", "g.total", "** total", "total:",
+                         "total"]
+# Form field: Sales Tax %
+SALES_TAX_PERCENT_LABELS = ["sales tax @", "add s. tax", "gst @", "gst (", "sales tax (", "s.tax @", "sales tax rate",
+                            "st rate", "sales tax :", "sales tax:", "sale tax", "@"]
+# Form field: Discount
 DISCOUNT_LABELS = ["discount", "total discount", "invoice discount"]
+# Form field: Further Tax
 FURTHER_TAX_LABELS = ["further tax", "futher tax", "further s.tax", "fur.tax", "fur. tax", "extra tax",
                       "additional tax"]
+# Form field: Total Quantity
 TOTAL_QUANTITY_LABELS = ["total sold quantity", "total quantity", "total qty"]
 
 ALL_LABELS = [SUPPLIER_NTN_LABELS, SUPPLIER_STRN_LABELS, INVOICE_NUMBER_LABELS, INVOICE_DATE_LABELS,
-              FBR_INVOICE_NUMBER_LABELS, PO_NUMBER_LABELS, GATE_PASS_NUMBER_LABELS]
+              FBR_INVOICE_NUMBER_LABELS, PO_NUMBER_LABELS]
 
 NOT_A_NAME = ("invoice", "tax", "sales", "digital", "copy", "challan", "duplicate", "original", "system", "customer")
 BUYER_WORDS = ["buyer", "customer", "purchaser", "bill to", "ship to"]
@@ -121,21 +134,20 @@ def extract_fields(lines):
 
     # ---------- Invoice ----------
     fields["invoice_number"] = find_checked(lines, INVOICE_NUMBER_LABELS, normalize_invoice_number) \
-        or find_checked(lines, REFERENCE_NUMBER_LABELS, normalize_invoice_number) \
+        or find_checked(lines, INVOICE_NUMBER_REF_LABELS, normalize_invoice_number) \
         or find_inv_word(lines) \
         or find_next_to_word_invoice(lines)
     fields["invoice_date"] = find_checked(lines, INVOICE_DATE_LABELS, normalize_date)
     fields["fbr_invoice_number"] = find_checked(lines, FBR_INVOICE_NUMBER_LABELS, normalize_code) \
         or find_fbr_number_anywhere(lines)
     fields["po_number"] = find_checked(lines, PO_NUMBER_LABELS, normalize_po)
-    fields["gate_pass_number"] = find_checked(lines, GATE_PASS_NUMBER_LABELS, normalize_code)
     fields["currency"] = find_currency(lines)
 
     # ---------- Amounts ----------
-    fields["subtotal"] = find_amount(lines, SUBTOTAL_LABELS)
-    fields["tax"] = find_amount(lines, TAX_LABELS) or find_tax_after_rate(lines)
-    fields["total_due"] = find_amount(lines, TOTAL_DUE_LABELS)
-    fields["sales_tax_rate"] = find_checked(lines, SALES_TAX_RATE_LABELS, normalize_rate)
+    fields["subtotal"] = find_amount(lines, VALUE_EXCL_TAX_LABELS)
+    fields["tax"] = find_amount(lines, SALES_TAX_LABELS) or find_tax_after_rate(lines)
+    fields["total_due"] = find_amount(lines, TOTAL_INCL_TAX_LABELS)
+    fields["sales_tax_rate"] = find_checked(lines, SALES_TAX_PERCENT_LABELS, normalize_rate)
     fields["discount"] = find_amount(lines, DISCOUNT_LABELS)
     fields["further_tax"] = find_amount(lines, FURTHER_TAX_LABELS)
     fields["total_quantity"] = find_checked(lines, TOTAL_QUANTITY_LABELS, normalize_amount)
@@ -352,7 +364,7 @@ def find_amount_next_to_word(lines, word):
 
 
 def find_supplier_name(lines):
-    name = find_checked(lines, VENDOR_NAME_LABELS, normalize_name)
+    name = find_checked(lines, SUPPLIER_NAME_LABELS, normalize_name)
     if name:
         return name
     name = normalize_name(block_value(find_supplier_block(lines), 0))
@@ -491,7 +503,7 @@ def find_vendor_line(lines):
 def find_supplier_block(lines):
     for line in lines:
         text = line["text"].lower().strip()
-        is_block_heading = starts_with_any(text, SUPPLIER_BLOCK_LABELS) or (text.startswith("sup") and "address" in text)
+        is_block_heading = starts_with_any(text, SUPPLIER_ADDRESS_LABELS) or (text.startswith("sup") and "address" in text)
         if not is_block_heading:
             continue
         width = line["box"][2] - line["box"][0]
@@ -794,7 +806,12 @@ def normalize_amount(text):
     numbers = find_numbers(text)
     if not numbers:
         return None
-    return numbers[-1].replace(",", "")
+    number = numbers[-1]
+    # OCR sometimes reads the decimal point as a comma: '145,762,00' -> '145,762.00'
+    # (a comma 3 characters from the end, with another comma before it, is a decimal point)
+    if "," in number[:-3] and number[-3] == ",":
+        number = number[:-3] + "." + number[-2:]
+    return number.replace(",", "")
 
 
 def normalize_percent(text):
@@ -820,26 +837,64 @@ def normalize_rate(text):
 
 # ---------- 7. Line items ----------
 
+# Heading words of the line item table, one list per line column of the form (same idea as the header labels).
+# Words that are found anywhere in the heading are in *_LABELS, whole words only are in *_WORDS.
+
+# Line column: Value incl. Tax
+LINE_VALUE_INCL_TAX_LABELS = ["incl", "including", "line total", "val inc", "value inc", "total in", "inc. tax",
+                              "inc tax"]
+# Line column: Sales Tax
+LINE_SALES_TAX_LABELS = ["st amount", "tax amount", "gst payable", "g.s.t. payable", "g.s.t payable", "tax payable"]
+# Line column: Value excl. Tax
+LINE_VALUE_EXCL_TAX_LABELS = ["excl", "exclusive", "excluded", "exic", "exlc", "amount"]
+LINE_VALUE_EXCL_TAX_WORDS = ["ex", "exc"]
+# Line column: Tax %
+LINE_TAX_PERCENT_LABELS = ["rate of", "st rate", "tax rate", "tax%", "tax %", "^%"]
+# Line column: Further Tax (not on the form)
+LINE_FURTHER_TAX_LABELS = ["further", "other", "fur. tax", "fur tax"]
+# Line column: Sales Tax, short words (checked after Tax % and Further Tax, because "tax" is in all of them)
+LINE_SALES_TAX_SHORT_LABELS = ["sales tax", "sale tax", "gst", "g.st", "gs.t", "g.s.t", "tax"]
+LINE_SALES_TAX_SHORT_WORDS = ["st", "s.t"]
+# Line column: Discount (not on the form)
+LINE_DISCOUNT_LABELS = ["disc"]
+# Line column: Quantity
+LINE_QUANTITY_LABELS = ["qty", "quantity", "quanity"]
+# Line column: Rate
+LINE_RATE_LABELS = ["rate", "price"]
+# Line column: HS Code
+LINE_HS_CODE_LABELS = ["hs", "h.s"]
+# Line column: UOM
+LINE_UOM_LABELS = ["uom", "unit"]
+# Line column: Description
+LINE_DESCRIPTION_LABELS = ["desc", "item", "goods", "particular", "product"]
+# Last chances, when no list above matched
+LINE_VALUE_INCL_TAX_LAST_LABELS = ["total value"]
+LINE_VALUE_EXCL_TAX_LAST_LABELS = ["value"]
+LINE_VALUE_INCL_TAX_TOTAL_LABELS = ["total"]
+LINE_VALUE_INCL_TAX_TOTAL_WORDS = ["net"]
+
+# The ORDER matters: the first rule that matches the heading wins.
+# Format: (column key, labels found anywhere in the heading, whole words)
 COLUMN_RULES = [
-    ("amount_incl_tax", ["incl", "including", "line total", "val inc", "value inc", "total in", "inc. tax",
-                         "inc tax"], []),
-    ("sales_tax", ["st amount", "tax amount", "gst payable", "g.s.t. payable", "g.s.t payable", "tax payable"], []),
-    ("amount", ["excl", "exclusive", "excluded", "exic", "exlc", "amount"], ["ex", "exc"]),
-    ("tax_rate", ["rate of", "st rate", "tax rate", "tax%", "tax %", "^%"], []),
-    ("further_tax", ["further", "other", "fur. tax", "fur tax"], []),
-    ("sales_tax", ["sales tax", "sale tax", "gst", "g.st", "gs.t", "g.s.t", "tax"], ["st", "s.t"]),
-    ("discount", ["disc"], []),
-    ("quantity", ["qty", "quantity", "quanity"], []),
-    ("rate", ["rate", "price"], []),
-    ("hs_code", ["hs", "h.s"], []),
-    ("uom", ["uom", "unit"], []),
-    ("description", ["desc", "item", "goods", "particular", "product"], []),
-    ("amount_incl_tax", ["total value"], []),
-    ("amount", ["value"], []),
-    ("amount_incl_tax", ["total"], ["net"]),
+    ("amount_incl_tax", LINE_VALUE_INCL_TAX_LABELS, []),
+    ("sales_tax", LINE_SALES_TAX_LABELS, []),
+    ("amount", LINE_VALUE_EXCL_TAX_LABELS, LINE_VALUE_EXCL_TAX_WORDS),
+    ("tax_rate", LINE_TAX_PERCENT_LABELS, []),
+    ("further_tax", LINE_FURTHER_TAX_LABELS, []),
+    ("sales_tax", LINE_SALES_TAX_SHORT_LABELS, LINE_SALES_TAX_SHORT_WORDS),
+    ("discount", LINE_DISCOUNT_LABELS, []),
+    ("quantity", LINE_QUANTITY_LABELS, []),
+    ("rate", LINE_RATE_LABELS, []),
+    ("hs_code", LINE_HS_CODE_LABELS, []),
+    ("uom", LINE_UOM_LABELS, []),
+    ("description", LINE_DESCRIPTION_LABELS, []),
+    ("amount_incl_tax", LINE_VALUE_INCL_TAX_LAST_LABELS, []),
+    ("amount", LINE_VALUE_EXCL_TAX_LAST_LABELS, []),
+    ("amount_incl_tax", LINE_VALUE_INCL_TAX_TOTAL_LABELS, LINE_VALUE_INCL_TAX_TOTAL_WORDS),
 ]
 NUMBER_COLUMNS = ("quantity", "rate", "amount", "tax_rate", "sales_tax", "further_tax", "discount", "amount_incl_tax")
 
+# Line column: Quantity (misspellings of the heading)
 QUANTITY_WORDS = ["qty", "qnty", "quantity", "quanity"]
 
 
@@ -1220,6 +1275,7 @@ def read_row(row, columns):
     return item
 
 
+# Line column: # (the serial number column, it is dropped)
 SERIAL_HEADINGS = ["s.", "s", "no.", "no", "sr.", "sr", "sr.#", "sr#", "s#", "#", "s.no", "s.no.", "s/no", "sno"]
 
 
@@ -1387,6 +1443,7 @@ def split_hs_code(text):
     return text[:end], rest
 
 
+# Line column: HS Code (words that may sit in front of the code)
 HS_CODE_WORDS = ["hs code", "h.s code", "h.s. code", "hsc", "h.s.", "h.s", "hs"]
 
 

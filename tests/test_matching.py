@@ -102,6 +102,7 @@ def test_save_writes_the_batch_and_the_supplier_with_its_site_ids_and_numbers(cl
     assert saved == [{"sc_id": 7, "org_id": 114, "batch_id": 878030, "batch_name": "JAN-2026",
                       "vendor_id": 4521, "party_id": 9981, "currency_code": "PKR", "vendor_name": "Quetta Textile Mills Limited",
                       "ntn": "1234567-8", "strn": "1234567890123",
+                      "invoice_num": None, "invoice_date": None, "fbr_invoice_no": None,
                       "vendor_site_id": 7012, "vendor_site_code": "LAHORE", "party_site_id": 33150,
                       "user_id": 6634, "login_id": -1}]
 

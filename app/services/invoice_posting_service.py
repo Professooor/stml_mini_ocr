@@ -26,7 +26,7 @@ INSERT_HEADER_SQL = """
 INSERT INTO {owner}AP_INV_SCAN_H (
     SC_ID, ORG_ID, RESP_ID,
     SC_VENDOR_NAME, SC_NTN, SC_STRN, SC_ADDRESS,
-    SC_INVOICE_NO, SC_INVOICE_DATE, SC_FBR_INVOICE_NO, SC_PO_NUMBER, SC_GATE_PASS_NO, SC_CURRENCY_CODE,
+    SC_INVOICE_NO, SC_INVOICE_DATE, SC_FBR_INVOICE_NO, SC_PO_NUMBER, SC_CURRENCY_CODE,
     SC_VALUE_EXCL_TAX, SC_SALES_TAX, SC_VALUE_INCL_TAX, SC_TAX_RATE, SC_DISCOUNT_AMOUNT, SC_FURTHER_TAX,
     SC_QUANTITY,
     SC_DOC_ID, SC_FIRST_PAGE, SC_LAST_PAGE, SC_SOURCE_FILE,
@@ -36,7 +36,7 @@ INSERT INTO {owner}AP_INV_SCAN_H (
 ) VALUES (
     {owner}AP_INV_SCAN_H_S.NEXTVAL, :org_id, :resp_id,
     :vendor_name, :ntn, :strn, :address,
-    :invoice_no, :invoice_date, :fbr_invoice_no, :po_number, :gate_pass_no, :currency_code,
+    :invoice_no, :invoice_date, :fbr_invoice_no, :po_number, :currency_code,
     :value_excl_tax, :sales_tax, :value_incl_tax, :tax_rate, :discount_amount, :further_tax,
     :quantity,
     :doc_id, :first_page, :last_page, :source_file,
@@ -75,7 +75,6 @@ HEADER_FIELD_TO_BIND = {
     "invoice_date": "invoice_date",
     "fbr_invoice_number": "fbr_invoice_no",
     "po_number": "po_number",
-    "gate_pass_number": "gate_pass_no",
     "currency": "currency_code",
     "subtotal": "value_excl_tax",
     "tax": "sales_tax",
@@ -112,7 +111,6 @@ HEADER_TEXT_LIMITS = {
     "invoice_number": ("Invoice number", 50),
     "fbr_invoice_number": ("FBR invoice number", 100),
     "po_number": ("PO number", 50),
-    "gate_pass_number": ("Gate pass number", 50),
     "currency": ("Currency", 15),
 }
 LINE_TEXT_LIMITS = {

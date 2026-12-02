@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
 import oracledb
@@ -50,7 +51,6 @@ HEADER_COLUMNS = """
     SC_FBR_INVOICE_NO    AS sc_fbr_invoice_no,
     SC_PO_NUMBER         AS sc_po_number,
     PO_NUMBER            AS ebs_po_number,
-    SC_GATE_PASS_NO      AS sc_gate_pass_no,
     SC_CURRENCY_CODE     AS sc_currency_code,
     SC_VALUE_EXCL_TAX    AS sc_value_excl_tax,
     SC_SALES_TAX         AS sc_sales_tax,
@@ -292,8 +292,10 @@ UPDATE {owner}AP_INV_SCAN_H
        LAST_UPDATE_LOGIN = :login_id,
        STRN              = :strn,
        CURRENCY_CODE     = :currency_code,
-       INVOICE_NUM       = NVL (INVOICE_NUM, SC_INVOICE_NO),
-       INVOICE_DATE      = NVL (INVOICE_DATE, SC_INVOICE_DATE)
+       INVOICE_NUM       = NVL (:invoice_num, NVL (INVOICE_NUM, SC_INVOICE_NO)),
+       INVOICE_DATE      = NVL (TO_DATE (:invoice_date, 'DD-MON-YYYY', 'NLS_DATE_LANGUAGE=ENGLISH'),
+                                NVL (INVOICE_DATE, SC_INVOICE_DATE)),
+       FBR_INVOICE_NO    = :fbr_invoice_no
  WHERE SC_ID = :sc_id
    AND ORG_ID = :org_id
    AND NVL (EBS_TRANSFER_FLAG, 'N') <> 'Y'"""
@@ -324,7 +326,9 @@ UPDATE {owner}AP_INV_SCAN_L
    AND SC_LINE_NO = :sc_line_no"""
 
 
-def save_invoice(sc_id, batch_name, vendor_name, site_code, currency_code, lines=None):
+def save_invoice(sc_id, batch_name, vendor_name, site_code, currency_code, lines=None, typed=None):
+    # typed = what the user wrote by hand in the EBS column: ntn, strn, invoice_num, invoice_date, fbr_invoice_no
+    typed = typed or {}
     supplier = find_supplier(vendor_name)
     site = find_site(supplier["vendor_id"], site_code)
     header = {
@@ -336,8 +340,11 @@ def save_invoice(sc_id, batch_name, vendor_name, site_code, currency_code, lines
         "party_id": supplier["party_id"],
         "currency_code": check_currency(currency_code),
         "vendor_name": supplier["vendor_name"],
-        "ntn": supplier["ntn"],
-        "strn": supplier["strn"],
+        "ntn": typed.get("ntn") or supplier["ntn"],
+        "strn": typed.get("strn") or supplier["strn"],
+        "invoice_num": typed.get("invoice_num") or None,
+        "invoice_date": check_invoice_date(typed.get("invoice_date")),
+        "fbr_invoice_no": typed.get("fbr_invoice_no") or None,
         "vendor_site_id": site["vendor_site_id"],
         "vendor_site_code": site["vendor_site_code"],
         "party_site_id": site["party_site_id"],
@@ -391,6 +398,18 @@ def find_batch_id(batch_name):
         if batch["batch_name"] == batch_name:
             return batch["batch_id"]
     raise ServiceError("Select a batch from the list.", 422, "BATCH_NOT_FOUND")
+
+
+def check_invoice_date(text):
+    """'19-jun-2026' -> '19-JUN-2026'. Empty -> None (the scanned date is kept)."""
+    text = (text or "").strip()
+    if text == "":
+        return None
+    try:
+        datetime.strptime(text, "%d-%b-%Y")
+    except ValueError:
+        raise ServiceError("EBS Invoice Date must look like 19-JUN-2026.", 422, "INVALID_DATE")
+    return text.upper()
 
 
 def check_currency(currency_code):

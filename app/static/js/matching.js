@@ -130,7 +130,6 @@
         { key: "fbr_invoice", label: "FBR Invoice Number", scanKey: "sc_fbr_invoice_no", ebsKey: "ebs_fbr_invoice_no",
             compare: "text" },
         { key: "po", label: "PO Number", scanKey: "sc_po_number", ebsKey: "ebs_po_number", compare: "text" },
-        { key: "gate_pass", label: "Gate Pass Number", scanKey: "sc_gate_pass_no" },
         { key: "currency", label: "Currency", scanKey: "sc_currency_code", ebsKey: "ebs_currency_code",
             lovColumns: CURRENCY_LOV_COLUMNS, compare: "text" },
         { key: "subtotal", label: "Value excl. Tax", scanKey: "sc_value_excl_tax", money: true },
@@ -897,7 +896,7 @@
             label.scope = "row";
             tr.appendChild(label);
             tr.appendChild(App.el("td", null, row.scan));
-            var ebsCell = row.lovColumns ? lovCell(row) : shownCell(row);
+            var ebsCell = row.lovColumns ? lovCell(row) : typedCell(row, tr);
             colourEbsField(ebsCell, headerState(row));
             tr.appendChild(ebsCell);
             tr.appendChild(checkCell(row));
@@ -921,6 +920,13 @@
         field.addEventListener("click", function () {
             openLov(row, "");
         });
+        // Ctrl+C on a list field copies its value (the text of a button cannot be selected with the mouse)
+        field.addEventListener("copy", function (event) {
+            if (row.ebs) {
+                event.clipboardData.setData("text/plain", row.ebs);
+                event.preventDefault();
+            }
+        });
         field.addEventListener("keydown", function (event) {
             if (event.key.length === 1 && event.key !== " " && !event.ctrlKey && !event.altKey && !event.metaKey) {
                 event.preventDefault();
@@ -931,11 +937,24 @@
         return cell;
     }
 
-    function shownCell(row) {
+    // A field that is not from a list: the user can type it by hand
+    function typedCell(row, tr) {
         var cell = App.el("td");
-        var box = App.el("div", "form-input check-table__input check-table__shown", row.ebs);
-        box.setAttribute("aria-label", "Oracle EBS " + row.label);
-        cell.appendChild(box);
+        var input = App.el("input", "form-input check-table__input check-table__shown");
+        input.type = "text";
+        input.value = row.ebs;
+        input.disabled = isSent(currentInvoice);
+        input.setAttribute("aria-label", "Oracle EBS " + row.label);
+        input.addEventListener("input", function () {
+            row.ebs = input.value.trim();
+            input.classList.remove("ebs-match", "ebs-mismatch");
+            var state = headerState(row);
+            if (state) {
+                input.classList.add("ebs-" + state);
+            }
+            tr.replaceChild(checkCell(row), tr.lastChild);
+        });
+        cell.appendChild(input);
         return cell;
     }
 
@@ -1205,6 +1224,7 @@
     function openLov(row, findText) {
         lovRow = row;
         byId("lov-title").textContent = row.label;
+        showLovHint(row);
         drawLovHead();
         byId("lov-find").value = findText;
         filterLov();
@@ -1214,6 +1234,15 @@
         centreDialog(dialog);
         dialog.showModal();
         byId("lov-find").focus();
+    }
+
+    // A list of one invoice line shows the scanned quantity of that line, so the user can pick the right one
+    function showLovHint(row) {
+        var hint = byId("lov-hint");
+        hint.hidden = !row.line;
+        if (row.line) {
+            hint.textContent = "Scan Qty: " + textOf(row.line.sc_quantity);
+        }
     }
 
     function drawLovHead() {
@@ -1503,7 +1532,11 @@
             method: "PUT",
             headers: { Accept: "application/json", "Content-Type": "application/json" },
             body: JSON.stringify({ batch_name: row.ebs, vendor_name: supplierRow.ebs,
-                vendor_site_code: siteRow.ebs, currency_code: currencyRow.ebs, lines: chosenPoLines() })
+                vendor_site_code: siteRow.ebs, currency_code: currencyRow.ebs, lines: chosenPoLines(),
+                ntn: findRow(currentInvoice, "ntn").ebs, strn: findRow(currentInvoice, "strn").ebs,
+                invoice_num: findRow(currentInvoice, "invoice").ebs,
+                invoice_date: findRow(currentInvoice, "invoice_date").ebs,
+                fbr_invoice_no: findRow(currentInvoice, "fbr_invoice").ebs })
         });
     }
 

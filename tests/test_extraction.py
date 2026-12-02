@@ -281,7 +281,7 @@ def test_total_row_is_not_used_when_further_tax_does_not_fit():
 
 def test_misread_subtotal_label_is_not_the_total_due():
     lines = [line("Totai Amount Excl. Tax 12,144.00", 100, 100, 400, 120)]
-    assert extraction.find_amount(lines, extraction.TOTAL_DUE_LABELS) is None
+    assert extraction.find_amount(lines, extraction.TOTAL_INCL_TAX_LABELS) is None
 
 
 def test_hs_code_line_but_not_item_names_starting_with_hs():

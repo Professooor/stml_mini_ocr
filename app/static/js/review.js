@@ -28,7 +28,6 @@
         invoice_date: { kind: "date", label: "Invoice Date", required: true },
         fbr_invoice_number: { kind: "code", label: "FBR Invoice Number" },
         po_number: { kind: "code", label: "PO Number" },
-        gate_pass_number: { kind: "code", label: "Gate Pass Number" },
         currency: { kind: "code", label: "Currency" },
         subtotal: { kind: "amount", label: "Value excl. Tax" },
         tax: { kind: "amount", label: "Sales Tax" },

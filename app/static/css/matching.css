@@ -75,6 +75,7 @@
 
 .check-table th,
 .check-table td {
+    user-select: text;
     padding: 3px 8px;
     border-bottom: 1px solid var(--border);
     text-align: left;
@@ -246,6 +247,7 @@
 }
 
 .lov-field__value {
+    user-select: text;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -319,6 +321,18 @@
     font-size: 17px;
 }
 
+.lov__hint {
+    margin-left: auto;
+    padding: 4px 12px;
+    border: 1px solid var(--info-border);
+    border-radius: 999px;
+    background: var(--info-soft);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
 .lov__find {
     flex: none;
     max-width: none;
@@ -374,6 +388,11 @@
 }
 
 /* ---------- Lines ---------- */
+/* width: auto = every column is only as wide as its heading or value (not stretched to the page) */
+.check-table--lines {
+    width: auto;
+}
+
 .check-table--lines th,
 .check-table--lines td {
     padding: 11px 12px;
