@@ -937,16 +937,38 @@
         return cell;
     }
 
+    var MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+
+    // '19-JUN-2026' -> '2026-06-19' (the calendar box wants this form). Wrong or empty -> ''
+    function toCalendarDate(text) {
+        var parts = String(text || "").trim().toUpperCase().split("-");
+        var month = MONTHS.indexOf(parts[1]) + 1;
+        if (parts.length !== 3 || month === 0) {
+            return "";
+        }
+        return parts[2] + "-" + (month < 10 ? "0" : "") + month + "-" + parts[0];
+    }
+
+    // '2026-06-19' -> '19-JUN-2026' (the form we save and compare). Empty -> ''
+    function fromCalendarDate(text) {
+        var parts = String(text || "").split("-");
+        if (parts.length !== 3) {
+            return "";
+        }
+        return parts[2] + "-" + MONTHS[Number(parts[1]) - 1] + "-" + parts[0];
+    }
+
     // A field that is not from a list: the user can type it by hand
     function typedCell(row, tr) {
         var cell = App.el("td");
         var input = App.el("input", "form-input check-table__input check-table__shown");
-        input.type = "text";
-        input.value = row.ebs;
+        var isDate = row.key === "invoice_date";
+        input.type = isDate ? "date" : "text";
+        input.value = isDate ? toCalendarDate(row.ebs) : row.ebs;
         input.disabled = isSent(currentInvoice);
         input.setAttribute("aria-label", "Oracle EBS " + row.label);
         input.addEventListener("input", function () {
-            row.ebs = input.value.trim();
+            row.ebs = isDate ? fromCalendarDate(input.value) : input.value.trim();
             input.classList.remove("ebs-match", "ebs-mismatch");
             var state = headerState(row);
             if (state) {
@@ -1583,7 +1605,7 @@
         var sent = isSent(currentInvoice);
         byId("save-button").disabled = sent;
         byId("transfer-button").disabled = sent;
-        byId("transfer-text").textContent = sent ? "Sent to EBS" : "Transfer to EBS";
+        byId("transfer-text").textContent = sent ? "Sent to EBS" : "Post to EBS";
         byId("transfer-button").title = sent ? requestText(currentInvoice) : "";
     }
 

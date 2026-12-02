@@ -20,7 +20,11 @@ def show_login_page(request, user=None, error=""):
             responsibilities = login_service.get_responsibilities(user)
         except ServiceError as service_error:
             error = service_error.message
-    return render_page(request, "login.html", {"user": user, "responsibilities": responsibilities, "error": error})
+    return render_page(
+        request,
+        "login.html",
+        {"user": user, "responsibilities": responsibilities, "error": error},
+    )
 
 
 @router.get("/login")
@@ -38,15 +42,23 @@ def login(request: Request, username: str = Form(...), password: str = Form(...)
 
     login_service.logout(request.cookies.get("xxda_session"))
     response = redirect(request, "/login")
-    response.set_cookie("xxda_session", token, max_age=login_service.SESSION_SECONDS,
-                        httponly=True, samesite="lax", secure=config.COOKIE_SECURE)
+    response.set_cookie(
+        "xxda_session",
+        token,
+        max_age=login_service.SESSION_SECONDS,
+        httponly=True,
+        samesite="lax",
+        secure=config.COOKIE_SECURE,
+    )
     return response
 
 
 @router.post("/responsibility")
-def choose_responsibility(request: Request, choice: str = Form(...)):
+def choose_responsibility(
+    request: Request, choice: str = Form(...), match_type: str = Form(...)
+):
     try:
-        login_service.select_responsibility(request.state.user, choice)
+        login_service.select_responsibility(request.state.user, choice, match_type)
     except ServiceError as error:
         return show_login_page(request, request.state.user, error.message)
     return redirect(request, "/")

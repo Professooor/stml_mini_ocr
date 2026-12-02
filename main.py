@@ -3,12 +3,13 @@ from contextlib import asynccontextmanager
 from logging.handlers import RotatingFileHandler
 
 import uvicorn
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import config, current_login
 from app.api import health_api, upload_api, document_api, page_image_api, ocr_api, invoice_data_api, frontend_api, document_delete_api, invoice_posting_api, login_api, matching_api
+from app.api.document_access import check_document_org
 from app.api.error_handlers import register_error_handlers
 from app.services import storage_service, ocr_processing_service, login_service
 
@@ -62,13 +63,13 @@ app.mount("/static", StaticFiles(directory=str(config.STATIC_DIR)), name="static
 
 app.include_router(health_api.router)
 app.include_router(upload_api.router)
-app.include_router(document_api.router)
-app.include_router(page_image_api.router)
-app.include_router(ocr_api.router)
-app.include_router(invoice_data_api.router)
+app.include_router(document_api.router, dependencies=[Depends(check_document_org)])
+app.include_router(page_image_api.router, dependencies=[Depends(check_document_org)])
+app.include_router(ocr_api.router, dependencies=[Depends(check_document_org)])
+app.include_router(invoice_data_api.router, dependencies=[Depends(check_document_org)])
 app.include_router(frontend_api.router)
-app.include_router(document_delete_api.router)
-app.include_router(invoice_posting_api.router)
+app.include_router(document_delete_api.router, dependencies=[Depends(check_document_org)])
+app.include_router(invoice_posting_api.router, dependencies=[Depends(check_document_org)])
 app.include_router(login_api.router)
 app.include_router(matching_api.router)
 

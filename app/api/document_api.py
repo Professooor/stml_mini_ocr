@@ -9,7 +9,7 @@ router = APIRouter(prefix="/api/documents", tags=["documents"])
 
 @router.get("/{document_id}")
 def get_document(document_id: str):
-    data = document_metadata_service.read_metadata(document_id)
+    data = document_metadata_service.read_my_metadata(document_id)
     return success(data=data, message="Document found")
 
 

@@ -45,19 +45,27 @@ def login(username, password):
     try:
         with oracle_db_service.get_connection() as connection:
             cursor = connection.cursor()
-            answer = cursor.callfunc("APPS.XXSTM_VALIDATE_EBS_LOGIN", oracledb.DB_TYPE_VARCHAR,
-                                     [username, password])
+            answer = cursor.callfunc(
+                "APPS.XXSTM_VALIDATE_EBS_LOGIN",
+                oracledb.DB_TYPE_VARCHAR,
+                [username, password],
+            )
             connection.commit()
     except oracledb.Error as error:
         logger.error("Login check failed: %s", error)
-        raise ServiceError("Could not check the login.", 503, "LOGIN_CHECK_FAILED") from error
+        raise ServiceError(
+            "Could not check the login.", 503, "LOGIN_CHECK_FAILED"
+        ) from error
 
     if answer != "Y":
         raise ServiceError("Wrong username or password.", 401, "LOGIN_FAILED")
 
     token = secrets.token_urlsafe(32)
-    _sessions[token] = {"username": username, "responsibility": None,
-                        "expires": time.time() + SESSION_SECONDS}
+    _sessions[token] = {
+        "username": username,
+        "responsibility": None,
+        "expires": time.time() + SESSION_SECONDS,
+    }
     return token
 
 
@@ -83,26 +91,44 @@ def get_responsibilities(user):
             rows = cursor.fetchall()
     except oracledb.Error as error:
         logger.error("Reading responsibilities failed: %s", error)
-        raise ServiceError("Could not read your responsibilities.", 503, "RESPONSIBILITIES_FAILED") from error
+        raise ServiceError(
+            "Could not read your responsibilities.", 503, "RESPONSIBILITIES_FAILED"
+        ) from error
 
     responsibilities = []
-    for user_id, responsibility_id, application_id, name, org_id, org_code, org_name in rows:
-        responsibilities.append({
-            "choice": f"{application_id}:{responsibility_id}:{org_id}",
-            "user_id": user_id,
-            "responsibility_id": responsibility_id,
-            "application_id": application_id,
-            "name": name,
-            "org_id": org_id,
-            "org_code": org_code,
-            "org_name": org_name,
-        })
+    for (
+        user_id,
+        responsibility_id,
+        application_id,
+        name,
+        org_id,
+        org_code,
+        org_name,
+    ) in rows:
+        responsibilities.append(
+            {
+                "choice": f"{application_id}:{responsibility_id}:{org_id}",
+                "user_id": user_id,
+                "responsibility_id": responsibility_id,
+                "application_id": application_id,
+                "name": name,
+                "org_id": org_id,
+                "org_code": org_code,
+                "org_name": org_name,
+            }
+        )
     return responsibilities
 
 
-def select_responsibility(user, choice):
+def select_responsibility(user, choice, match_type):
+    if match_type not in ("P", "S"):
+        raise ServiceError("Select Match or Unmatch.", 400, "MATCH_TYPE_INVALID")
+
     for responsibility in get_responsibilities(user):
         if responsibility["choice"] == choice:
+            responsibility["match_type"] = match_type
             user["responsibility"] = responsibility
             return
-    raise ServiceError("You do not have this responsibility.", 403, "RESPONSIBILITY_NOT_ALLOWED")
+    raise ServiceError(
+        "You do not have this responsibility.", 403, "RESPONSIBILITY_NOT_ALLOWED"
+    )

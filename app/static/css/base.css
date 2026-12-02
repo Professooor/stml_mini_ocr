@@ -1332,6 +1332,10 @@ table {
     color: var(--danger);
 }
 
+.app-user__match {
+    color: var(--success);
+}
+
 .app-logout-form {
     flex: none;
     margin: 0 0 0 12px;

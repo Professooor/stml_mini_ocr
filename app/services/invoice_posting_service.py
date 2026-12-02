@@ -24,7 +24,7 @@ VALIDATE_NTN_FUNCTION = "STM_CUST.STM_INV_SCAN_PKG.VALIDATE_NTN"
 
 INSERT_HEADER_SQL = """
 INSERT INTO {owner}AP_INV_SCAN_H (
-    SC_ID, ORG_ID, RESP_ID,
+    SC_ID, ORG_ID, RESP_ID, MATCH_TYPE,
     SC_VENDOR_NAME, SC_NTN, SC_STRN, SC_ADDRESS,
     SC_INVOICE_NO, SC_INVOICE_DATE, SC_FBR_INVOICE_NO, SC_PO_NUMBER, SC_CURRENCY_CODE,
     SC_VALUE_EXCL_TAX, SC_SALES_TAX, SC_VALUE_INCL_TAX, SC_TAX_RATE, SC_DISCOUNT_AMOUNT, SC_FURTHER_TAX,
@@ -34,7 +34,7 @@ INSERT INTO {owner}AP_INV_SCAN_H (
     TRANSFERRED_BY, TRANSFERRED_DATE,
     CREATED_BY, CREATION_DATE, LAST_UPDATED_BY, LAST_UPDATE_DATE, LAST_UPDATE_LOGIN
 ) VALUES (
-    {owner}AP_INV_SCAN_H_S.NEXTVAL, :org_id, :resp_id,
+    {owner}AP_INV_SCAN_H_S.NEXTVAL, :org_id, :resp_id, :match_type,
     :vendor_name, :ntn, :strn, :address,
     :invoice_no, :invoice_date, :fbr_invoice_no, :po_number, :currency_code,
     :value_excl_tax, :sales_tax, :value_incl_tax, :tax_rate, :discount_amount, :further_tax,
@@ -206,6 +206,7 @@ def make_header(document_id, page_number, values):
     header["resp_id"] = login_value("responsibility_id")
     header["user_id"] = login_value("user_id")
     header["login_id"] = NO_EBS_LOGIN
+    header["match_type"] = login_value("match_type")
 
     ocr_result = ocr_service.get_page_result(document_id, page_number)
     ocr_file = ocr_service.ocr_result_path(document_id, page_number)

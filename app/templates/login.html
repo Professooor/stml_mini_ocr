@@ -11,14 +11,18 @@
 <section class="card login-card" aria-labelledby="login-title">
     <div class="card__header">
         <h1 class="card__title" id="login-title">
-            <svg class="icon" aria-hidden="true"><use href="#i-scan"></use></svg>Login
+            <svg class="icon" aria-hidden="true">
+                <use href="#i-scan"></use>
+            </svg>Login
         </h1>
     </div>
 
     <div class="card__body login-form">
         {% if error %}
         <div class="alert alert--error" role="alert">
-            <svg class="icon" aria-hidden="true"><use href="#i-alert"></use></svg>{{ error }}
+            <svg class="icon" aria-hidden="true">
+                <use href="#i-alert"></use>
+            </svg>{{ error }}
         </div>
         {% endif %}
 
@@ -27,28 +31,42 @@
             <p class="text-muted">Use your Oracle EBS username and password.</p>
             <div>
                 <label class="login-form__label" for="username">Username</label>
-                <input class="form-input" type="text" id="username" name="username"
-                       autocomplete="username" required autofocus>
+                <input class="form-input" type="text" id="username" name="username" autocomplete="username" required
+                    autofocus>
             </div>
             <div>
                 <label class="login-form__label" for="password">Password</label>
-                <input class="form-input" type="password" id="password" name="password"
-                       autocomplete="current-password" required>
+                <input class="form-input" type="password" id="password" name="password" autocomplete="current-password"
+                    required>
             </div>
             <button type="submit" class="button button--primary button--lg button--block">
                 <span>Login</span>
-                <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+                <svg class="icon" aria-hidden="true">
+                    <use href="#i-arrow-right"></use>
+                </svg>
             </button>
         </form>
+
+
 
         {% else %}
         <p class="text-muted">Logged in as <strong>{{ user.username }}</strong></p>
 
+
+
         {% if responsibilities %}
         <form class="login-form" method="post" action="{{ root_path }}/responsibility">
             <div>
+                <label class="login-form__label" for="match_type">Match type</label>
+                <select class="form-input" id="match_type" name="match_type" required autofocus>
+                    <option value="">Select...</option>
+                    <option value="P">PO Matching</option>
+                    <option value="S">Others</option>
+                </select>
+            </div>
+            <div>
                 <label class="login-form__label" for="choice">Responsibility</label>
-                <select class="form-input" id="choice" name="choice" required autofocus>
+                <select class="form-input" id="choice" name="choice" required>
                     <option value="">Select...</option>
                     {% for item in responsibilities %}
                     <option value="{{ item.choice }}">{{ item.name }}</option>
