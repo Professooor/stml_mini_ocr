@@ -64,6 +64,24 @@ def choose_responsibility(
     return redirect(request, "/")
 
 
+def page_after_switch(request):
+    """Stay on the Matching or Review list. An invoice page goes back to its list: the invoice may be of the other type."""
+    referer = request.headers.get("referer", "")
+    for path in ("/matching", "/review"):
+        if path in referer:
+            return path
+    return "/"
+
+
+@router.post("/match-type")
+def change_match_type(request: Request, match_type: str = Form(...)):
+    try:
+        login_service.change_match_type(request.state.user, match_type)
+    except ServiceError as error:
+        return show_login_page(request, request.state.user, error.message)
+    return redirect(request, page_after_switch(request))
+
+
 @router.post("/logout")
 def logout(request: Request):
     login_service.logout(request.cookies.get("xxda_session"))

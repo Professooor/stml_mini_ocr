@@ -120,9 +120,21 @@ def get_responsibilities(user):
     return responsibilities
 
 
+def check_match_type(match_type):
+    if match_type not in ("P", "O"):
+        raise ServiceError("Select PO Matching or Others.", 400, "MATCH_TYPE_INVALID")
+
+
+def change_match_type(user, match_type):
+    """Switch PO Matching <-> Others without logging in again. Same responsibility and org."""
+    check_match_type(match_type)
+    if user["responsibility"] is None:
+        raise ServiceError("Select a responsibility first.", 400, "RESPONSIBILITY_NOT_SELECTED")
+    user["responsibility"]["match_type"] = match_type
+
+
 def select_responsibility(user, choice, match_type):
-    if match_type not in ("P", "S"):
-        raise ServiceError("Select Match or Unmatch.", 400, "MATCH_TYPE_INVALID")
+    check_match_type(match_type)
 
     for responsibility in get_responsibilities(user):
         if responsibility["choice"] == choice:

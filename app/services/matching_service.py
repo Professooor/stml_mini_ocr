@@ -39,7 +39,8 @@ HEADER_COLUMNS = """
     BATCH_NAME           AS ebs_batch_name,
     SC_VENDOR_NAME       AS sc_vendor_name,
     VENDOR_NAME          AS ebs_vendor_name,
-    SC_NTN               AS sc_ntn,
+    VENDOR_ID            AS ebs_vendor_id,
+    SC_NTN              AS sc_ntn,
     NTN                  AS ebs_ntn,
     SC_STRN              AS sc_strn,
     SC_ADDRESS           AS sc_address,
@@ -70,17 +71,19 @@ HEADER_COLUMNS = """
 LIST_SQL = "SELECT" + HEADER_COLUMNS + """
   FROM {owner}AP_INV_SCAN_H
  WHERE ORG_ID = :org_id
+   AND MATCH_TYPE = :match_type
  ORDER BY SC_ID DESC"""
 
 
 def list_invoices():
-    return read_rows(LIST_SQL, {"org_id": login_value("org_id")})
+    return read_rows(LIST_SQL, {"org_id": login_value("org_id"), "match_type": login_value("match_type")})
 
 
 HEADER_SQL = "SELECT" + HEADER_COLUMNS + """
   FROM {owner}AP_INV_SCAN_H
  WHERE SC_ID = :sc_id
-   AND ORG_ID = :org_id"""
+   AND ORG_ID = :org_id
+   AND MATCH_TYPE = :match_type"""
 
 
 LINES_SQL = """
@@ -119,7 +122,8 @@ SELECT
 
 
 def get_invoice(sc_id):
-    headers = read_rows(HEADER_SQL, {"sc_id": sc_id, "org_id": login_value("org_id")})
+    values = {"sc_id": sc_id, "org_id": login_value("org_id"), "match_type": login_value("match_type")}
+    headers = read_rows(HEADER_SQL, values)
     if len(headers) == 0:
         raise ServiceError("Invoice not found.", 404, "INVOICE_NOT_FOUND")
     invoice = headers[0]
@@ -194,6 +198,37 @@ SELECT
 
 def list_currencies():
     return read_rows(CURRENCIES_SQL, {})
+
+
+FIND_POSTED_SQL = """
+SELECT
+    AI.INVOICE_ID             AS invoice_id,
+    AI.GLOBAL_ATTRIBUTE20     AS sc_id
+  FROM APPS.AP_INVOICES_ALL AI
+ WHERE AI.INVOICE_NUM = :invoice_num
+   AND AI.VENDOR_ID   = :vendor_id
+   AND AI.ORG_ID      = :org_id
+   AND ROWNUM = 1"""
+
+
+def find_posted_invoice(vendor_id, invoice_num):
+    """(10, '329') -> {'invoice_id': 123456, 'sc_id': '20'} (sc_id = the scan that posted it, may be None).
+    Not in EBS -> {'invoice_id': None, 'sc_id': None}"""
+    values = {"invoice_num": invoice_num, "vendor_id": vendor_id, "org_id": login_value("org_id")}
+    rows = read_rows(FIND_POSTED_SQL, values)
+    if len(rows) == 0:
+        return {"invoice_id": None, "sc_id": None}
+    return rows[0]
+
+
+def refuse_if_posted(vendor_id, invoice_num):
+    """The server side of the red 'Duplicate invoice': Save and Post are refused, not only greyed out."""
+    if vendor_id is None or not invoice_num:
+        return
+    found = find_posted_invoice(vendor_id, invoice_num)
+    if found["invoice_id"] is not None:
+        raise ServiceError("Invoice " + invoice_num + " is already posted in EBS (INVOICE_ID "
+                           + str(found["invoice_id"]) + ").", 409, "INVOICE_ALREADY_POSTED")
 
 
 POS_SQL = """
@@ -372,8 +407,11 @@ def save_invoice(sc_id, batch_name, vendor_name, site_code, currency_code, lines
     for line in lines or []:
         rows.append((SAVE_LINE_SQL, check_line(sc_id, line, pos, po_lines_of_po, grns_of_po_line)))
 
-    if is_transferred(get_invoice(sc_id)):
+    current = get_invoice(sc_id)
+    if is_transferred(current):
         raise ServiceError("This invoice was sent to EBS. It cannot be changed any more.", 409, "INVOICE_TRANSFERRED")
+    invoice_num = typed.get("invoice_num") or current.get("ebs_invoice_num") or current.get("sc_invoice_no")
+    refuse_if_posted(supplier["vendor_id"], invoice_num)
     write_rows(rows)
     return get_invoice(sc_id)
 
@@ -530,6 +568,7 @@ def transfer_invoice(sc_id):
     invoice = get_invoice(sc_id)
     if is_transferred(invoice):
         raise ServiceError("This invoice was already sent to EBS.", 409, "INVOICE_TRANSFERRED")
+    refuse_if_posted(invoice.get("ebs_vendor_id"), invoice.get("ebs_invoice_num") or invoice.get("sc_invoice_no"))
     call_transfer_procedure(sc_id, login_value("user_id"))
     invoice = get_invoice(sc_id)
     logger.info("Invoice SC_ID %s sent to EBS by user %s, request %s",

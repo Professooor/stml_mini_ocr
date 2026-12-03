@@ -63,6 +63,12 @@ def list_grns(po_header_id: int, po_line_id: int):
     return success(matching_service.list_grns(po_header_id, po_line_id), "GRNs retrieved")
 
 
+@router.get("/posted")
+def find_posted_invoice(vendor_id: int, invoice_num: str):
+    found = matching_service.find_posted_invoice(vendor_id, invoice_num.strip())
+    return success(found, "Posted invoice checked")
+
+
 @router.get("/{sc_id}")
 def get_invoice(request: Request, sc_id: int):
     username, token = who_is_asking(request)

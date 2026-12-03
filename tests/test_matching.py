@@ -6,13 +6,15 @@ HEADER = {"sc_id": 7, "sc_vendor_name": "ABC Traders", "sc_invoice_no": "INV-1"}
 LINE = {"sc_line_no": 1, "sc_desc": "Carton"}
 
 
-def fake_database(monkeypatch, headers):
+def fake_database(monkeypatch, headers, posted=()):
     asked = []
 
     def read_rows(sql, values):
         asked.append((sql, values))
         if sql == matching_service.LINES_SQL:
             return [dict(LINE)]
+        if sql == matching_service.FIND_POSTED_SQL:
+            return list(posted)
         return [dict(header) for header in headers]
 
     monkeypatch.setattr(matching_service, "read_rows", read_rows)
@@ -23,7 +25,7 @@ def test_list_shows_the_invoices_of_the_login_org(client, monkeypatch):
     asked = fake_database(monkeypatch, [HEADER])
     response = client.get("/api/matching")
     assert response.json()["data"] == [dict(HEADER, locked_by=None)]
-    assert asked == [(matching_service.LIST_SQL, {"org_id": 114})]
+    assert asked == [(matching_service.LIST_SQL, {"org_id": 114, "match_type": "P"})]
 
 
 def test_invoice_comes_with_its_lines(client, monkeypatch):
@@ -31,7 +33,7 @@ def test_invoice_comes_with_its_lines(client, monkeypatch):
     data = client.get("/api/matching/7").json()["data"]
     assert data["sc_vendor_name"] == "ABC Traders"
     assert data["lines"] == [LINE]
-    assert asked[0][1] == {"sc_id": 7, "org_id": 114}
+    assert asked[0][1] == {"sc_id": 7, "org_id": 114, "match_type": "P"}
 
 
 def test_unknown_invoice_is_not_found(client, monkeypatch):
@@ -266,3 +268,51 @@ def test_procedure_message_keeps_only_the_sentence():
     ) == "Fill every EBS column on line(s) 2, 4."
     assert matching_service.procedure_message("ORA-00942: table or view does not exist") == ""
     assert matching_service.procedure_message("") == ""
+
+
+def test_posted_invoice_gives_its_invoice_id(client, monkeypatch):
+    asked = fake_database(monkeypatch, [], posted=[{"invoice_id": 123456, "sc_id": "20"}])
+    response = client.get("/api/matching/posted", params={"vendor_id": 4521, "invoice_num": " 329 "})
+    assert response.status_code == 200
+    assert response.json()["data"] == {"invoice_id": 123456, "sc_id": "20"}
+    assert asked == [(matching_service.FIND_POSTED_SQL, {"invoice_num": "329", "vendor_id": 4521, "org_id": 114})]
+
+
+def test_invoice_not_in_ebs_gives_none(client, monkeypatch):
+    fake_database(monkeypatch, [])
+    response = client.get("/api/matching/posted", params={"vendor_id": 4521, "invoice_num": "329"})
+    assert response.json()["data"] == {"invoice_id": None, "sc_id": None}
+
+
+def test_posted_sql_uses_the_ebs_unique_key():
+    assert "APPS.AP_INVOICES_ALL" in matching_service.FIND_POSTED_SQL
+    for name in (":org_id", ":vendor_id", ":invoice_num"):
+        assert name in matching_service.FIND_POSTED_SQL
+
+
+POSTED = [{"invoice_id": 123456, "sc_id": "20"}]
+
+
+def test_invoice_already_in_ebs_cannot_be_saved(client, monkeypatch):
+    fake_database(monkeypatch, [HEADER], posted=POSTED)
+    saved = fake_lists(monkeypatch)
+    body = {"batch_name": "", "vendor_name": "Quetta Textile Mills Limited", "vendor_site_code": "LAHORE"}
+    response = client.put("/api/matching/7", json=body)
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "INVOICE_ALREADY_POSTED"
+    assert "123456" in response.json()["error"]["message"]
+    assert saved == []
+
+
+def test_invoice_already_in_ebs_is_not_sent(client, monkeypatch):
+    fake_database(monkeypatch, [dict(HEADER, ebs_vendor_id=4521)], posted=POSTED)
+    connection = fake_procedure(monkeypatch)
+    assert client.post("/api/matching/7/transfer").status_code == 409
+    assert connection.calls == []
+
+
+def test_invoice_not_in_ebs_is_sent(client, monkeypatch):
+    fake_database(monkeypatch, [dict(HEADER, ebs_vendor_id=4521)])
+    connection = fake_procedure(monkeypatch)
+    assert client.post("/api/matching/7/transfer").status_code == 200
+    assert connection.calls == [("APPS.AP_INV_SCAN_POST", [7, 6634])]

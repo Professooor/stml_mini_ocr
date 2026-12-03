@@ -216,12 +216,47 @@
         if (matchCurrency(invoice)) {
             invoice.autoFilled.push("Currency");
         }
+        await checkPosted(invoice);
 
         invoice.poLinesOfPo = {};
         invoice.grnsOfPoLine = {};
         await loadPos(invoice);
         await prepareLines(invoice);
         return invoice;
+    }
+
+    // Is this supplier's invoice number already in EBS? If yes, invoice.postedInvoiceId is its INVOICE_ID
+    async function checkPosted(invoice) {
+        invoice.postedInvoiceId = null;
+        invoice.postedScId = null;
+        if (isSent(invoice)) {
+            return;
+        }
+        var supplierRow = findRow(invoice, "supplier");
+        var supplier = findItem(supplierRow.lov, "vendor_name", supplierRow.ebs);
+        var invoiceNum = findRow(invoice, "invoice").ebs || invoice.sc_invoice_no || "";
+        if (!supplier || invoiceNum === "") {
+            return;
+        }
+        var found = await App.apiRequest("/api/matching/posted?vendor_id=" + supplier.vendor_id +
+            "&invoice_num=" + encodeURIComponent(invoiceNum));
+        // The user may have changed the supplier or number while we waited: then this answer is old
+        var sameNum = (findRow(invoice, "invoice").ebs || invoice.sc_invoice_no || "") === invoiceNum;
+        if (supplierRow.ebs === supplier.vendor_name && sameNum) {
+            invoice.postedInvoiceId = found.invoice_id;
+            invoice.postedScId = found.sc_id;
+        }
+    }
+
+    async function recheckPosted(invoice) {
+        try {
+            await checkPosted(invoice);
+        } catch (error) {
+            showError(error);
+        }
+        if (invoice === currentInvoice) {
+            redrawInvoice();
+        }
     }
 
     /* ---------------- 3. Header ---------------- */
@@ -645,6 +680,13 @@
     /* ---------------- 6. Checks ---------------- */
 
     function checkRow(invoice, row) {
+        if (row.key === "invoice" && invoice.postedInvoiceId) {
+            var reason = "Already posted · INVOICE_ID " + invoice.postedInvoiceId;
+            if (invoice.postedScId) {
+                reason += " · Scan ID " + invoice.postedScId;
+            }
+            return { state: "stop", badge: "Duplicate invoice", reason: reason };
+        }
         var scan = row.scanValue;
         if (!row.compare || textOf(scan).trim() === "" || row.ebs === "") {
             return null;
@@ -908,7 +950,7 @@
         var cell = App.el("td");
         var field = App.el("button", "form-input check-table__input lov-field");
         field.type = "button";
-        field.disabled = Boolean(row.loading) || isSent(currentInvoice);
+        field.disabled = Boolean(row.loading) || isReadOnly(currentInvoice);
         field.title = row.ebs || "Select";
         field.setAttribute("aria-label", "Oracle EBS " + row.label);
         field.setAttribute("aria-haspopup", "dialog");
@@ -965,8 +1007,15 @@
         var isDate = row.key === "invoice_date";
         input.type = isDate ? "date" : "text";
         input.value = isDate ? toCalendarDate(row.ebs) : row.ebs;
-        input.disabled = isSent(currentInvoice);
+        // The Invoice Number box stays open on a duplicate, so the user can change the number
+        input.disabled = row.key === "invoice" ? isSent(currentInvoice) : isReadOnly(currentInvoice);
         input.setAttribute("aria-label", "Oracle EBS " + row.label);
+        if (row.key === "invoice") {
+            // Ask EBS once the user leaves the box, not on every key
+            input.addEventListener("change", function () {
+                recheckPosted(currentInvoice);
+            });
+        }
         input.addEventListener("input", function () {
             row.ebs = isDate ? fromCalendarDate(input.value) : input.value.trim();
             input.classList.remove("ebs-match", "ebs-mismatch");
@@ -995,7 +1044,7 @@
         if (result.state === "ok") {
             cell.appendChild(resultBadge("ok", "Match"));
         } else {
-            cell.appendChild(resultBadge("stop", "Not matched"));
+            cell.appendChild(resultBadge("stop", result.badge || "Not matched"));
             cell.appendChild(App.el("small", "check-table__reason", result.reason));
         }
         return cell;
@@ -1088,7 +1137,7 @@
         input.value = textOf(line[column.key]);
         input.setAttribute("aria-label", "Oracle EBS " + column.label + ", line " + line.sc_line_no);
         input.dataset.key = column.key;
-        input.disabled = isSent(currentInvoice);
+        input.disabled = isReadOnly(currentInvoice);
         colourNumberBox(input, line, column);
         input.addEventListener("input", function () {
             numberTyped(input, line, column);
@@ -1385,6 +1434,7 @@
 
     function loadNextLovs(row, item) {
         if (row.key === "supplier") {
+            recheckPosted(currentInvoice);
             reloadSites(currentInvoice);
             reloadPos(currentInvoice);
         } else if (row.key === "site") {
@@ -1601,12 +1651,24 @@
         return invoice.ebs_transfer_flag === "Y";
     }
 
+    // Read only: sent to EBS, or the same invoice number is already in EBS for this supplier
+    function isReadOnly(invoice) {
+        return isSent(invoice) || Boolean(invoice.postedInvoiceId);
+    }
+
     function showSentState() {
         var sent = isSent(currentInvoice);
-        byId("save-button").disabled = sent;
-        byId("transfer-button").disabled = sent;
+        var locked = isReadOnly(currentInvoice);
+        byId("save-button").disabled = locked;
+        byId("transfer-button").disabled = locked;
         byId("transfer-text").textContent = sent ? "Sent to EBS" : "Post to EBS";
-        byId("transfer-button").title = sent ? requestText(currentInvoice) : "";
+        if (sent) {
+            byId("transfer-button").title = requestText(currentInvoice);
+        } else if (locked) {
+            byId("transfer-button").title = "Duplicate invoice: already posted, INVOICE_ID " + currentInvoice.postedInvoiceId;
+        } else {
+            byId("transfer-button").title = "";
+        }
     }
 
     function requestText(invoice) {

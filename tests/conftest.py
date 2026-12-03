@@ -22,7 +22,7 @@ from app.services import document_metadata_service, login_service, storage_servi
 
 TEST_USER = {"username": "TEST USER",
              "responsibility": {"name": "Payables", "org_code": "T05", "org_name": "STML05",
-                                "org_id": 114, "responsibility_id": 64185, "user_id": 6634}}
+                                "org_id": 114, "match_type": "P", "responsibility_id": 64185, "user_id": 6634}}
 
 
 @pytest.fixture(autouse=True)

@@ -216,6 +216,17 @@
                 <span class="app-user__name">{{ request.state.user.username }}</span>
                                 <span class="app-user__resp"><span class="app-user__resp-name"><span class="app-user__match">{{ 'PO Matching' if responsibility.match_type == 'P' else 'Others' }} &middot;</span> {{ responsibility.name }} &middot; </span><span class="app-user__org">{{ responsibility.org_code }} - {{ responsibility.org_name }}</span></span>
             </a>
+            <form class="app-logout-form" method="post" action="{{ root_path }}/match-type">
+                {% set other = 'O' if responsibility.match_type == 'P' else 'P' %}
+                {% set other_name = 'Others' if other == 'O' else 'PO Matching' %}
+                <input type="hidden" name="match_type" value="{{ other }}">
+                <button type="submit" class="app-logout" aria-label="Switch to {{ other_name }}" title="Switch to {{ other_name }}">
+                    <svg class="icon" aria-hidden="true">
+                        <use href="#i-match"></use>
+                    </svg>
+                    <span class="app-logout__text">Switch to {{ other_name }}</span>
+                </button>
+            </form>
             {% endif %}
             <form class="app-logout-form" method="post" action="{{ root_path }}/logout">
                 <button type="submit" class="app-logout" aria-label="Logout" title="Logout">
