@@ -47,23 +47,23 @@ SUPPLIER_NAME_LABELS = ["supplier's name", "supplier name", "suppliers name", "s
 # Form field: Supplier Address (the heading above the supplier's address block)
 SUPPLIER_ADDRESS_LABELS = ["supplier's details", "supplier details", "supplier info", "seller's details",
                            "seller details", "seller info", "seller's particulars", "seller particulars",
-                           "supplier's particulars", "supplier particulars"]
+                           "supplier's particulars", "supplier particulars", "seller information", "supplier information"]
 # Form field: Supplier NTN
-SUPPLIER_NTN_LABELS = ["ntn number", "ntn", "n.t.n", "cnic/ntn", "strn: ntn", "strn:ntn", "national tax"]
+SUPPLIER_NTN_LABELS = ["ntn number", "ntn", "n.t.n", "cnic/ntn", "cnic", "strn: ntn", "strn:ntn", "national tax"]
 # Form field: Supplier STRN
 SUPPLIER_STRN_LABELS = ["sales tax registration", "sales tax reg", "sales taxreg", "salestax reg", "salestaxreg",
-                        "sale: tax reg", "sales tax no", "s.tax.reg no", "s.tax reg no", "s.tax no", "registration no",
+                        "sale: tax reg", "sales tax no", "s.t.reg.no", "s.t.reg no", "s.tax.reg no", "s.tax reg no", "s.tax no", "registration no",
                         "sales tax #", "st registration", "st reg", "s/t reg", "s.t.r.n", "strn", "stn", "gst",
                         "cst:"]
 
 # Form field: Invoice Number
 INVOICE_NUMBER_LABELS = ["invoice number", "invoice no", "invoice #", "invoice#", "invoice:", "inv no", "inv. no", "inv.#",
                          "stinv no",
-                         "inv #", "inv#", "st inv no", "gst inv", "c inv", "bill no", "bill #",
+                         "serial no", "inv #", "inv#", "st inv no", "gst inv", "c inv", "bill no", "bill #",
                          "involce no", "invaice no", "invaice #", "imvoice #"]
 INVOICE_NUMBER_REF_LABELS = ["ref no", "ref. no", "ref #"]
 # Form field: Invoice Date
-INVOICE_DATE_LABELS = ["invoice date", "involce date", "inveice date", "invaice date", "dated", "date"]
+INVOICE_DATE_LABELS = ["invoice date", "dale", "involce date", "inveice date", "invaice date", "dated", "date"]
 # Form field: FBR Invoice Number
 FBR_INVOICE_NUMBER_LABELS = ["fbr invoice #", "fbr invoice no", "fbr invoice", "fbrinvoice", "fbr lnvoice", "fbr inv",
                              "fbr #", "fbr no", "fer inv", "feir inv", "ferinv", "pral invoice #", "irn",
@@ -131,6 +131,8 @@ def extract_fields(lines):
     fields["supplier_strn"] = find_checked(lines, SUPPLIER_STRN_LABELS, normalize_strn) \
         or find_after_comma(lines, SUPPLIER_STRN_LABELS, normalize_strn)
     fields["supplier_address"] = find_supplier_address(lines)
+    if not fields["supplier_address"] or not has_digit(fields["supplier_address"]):
+        fields["supplier_address"] = find_office_address(lines) or fields["supplier_address"]
 
     # ---------- Invoice ----------
     fields["invoice_number"] = find_checked(lines, INVOICE_NUMBER_LABELS, normalize_invoice_number) \
@@ -180,9 +182,27 @@ def extract_fields(lines):
             if amounts_add_up(new_fields):
                 fields = new_fields
 
+    if not amounts_add_up(fields) or not fields["tax"]:
+        fields = amounts_from_line_items(fields, lines)
+
     subtotal, tax = to_number(fields["subtotal"]), to_number(fields["tax"])
     if not fields["sales_tax_rate"] and subtotal and tax:
         fields["sales_tax_rate"] = whole_percent(tax, subtotal) or None
+    return fields
+
+
+def amounts_from_line_items(fields, lines):
+    """Bill with no Total row: add up the lines. 188000 + 33840 = 221840 -> subtotal '188000.00', tax '33840.00'."""
+    amount = 0
+    tax = 0
+    for item in extract_line_items(lines):
+        amount += to_number(item["amount"]) or 0
+        tax += to_number(item["sales_tax"]) or 0
+    new_fields = dict(fields)
+    new_fields["subtotal"] = "%.2f" % amount
+    new_fields["tax"] = "%.2f" % tax
+    if amount and tax and amounts_add_up(new_fields):
+        return new_fields
     return fields
 
 
@@ -400,6 +420,19 @@ def find_supplier_address(lines):
     return None
 
 
+def find_office_address(lines):
+    """The address printed in the page footer: 'Office:' -> '30B, Al Rahmeen Garden Phase 5, Lahore.'"""
+    for line in lines:
+        text = line["text"].lower().strip()
+        if (text.startswith("office #") or text.startswith("ofice #")) and has_digit(text):
+            return normalize_address(line["text"])
+        if text in ("office:", "office"):
+            address = first_address_line_below(lines, line)
+            if address:
+                return address
+    return None
+
+
 COMPANY_WORDS = ["corporation", "limited", "ltd", "pvt", "private", "company", "industries", "enterprises"]
 
 
@@ -519,7 +552,7 @@ def find_supplier_block(lines):
 
 
 def block_address(block):
-    for line in block[:3]:
+    for line in block[:4]:
         words = split_words(line["text"].lower())
         if words and (words[0] == "address" or looks_like(words[0], "address")) and ":" in line["text"]:
             return line["text"].split(":", 1)[1].strip()
@@ -846,7 +879,7 @@ LINE_VALUE_INCL_TAX_LABELS = ["incl", "including", "line total", "val inc", "val
 # Line column: Sales Tax
 LINE_SALES_TAX_LABELS = ["st amount", "tax amount", "gst payable", "g.s.t. payable", "g.s.t payable", "tax payable"]
 # Line column: Value excl. Tax
-LINE_VALUE_EXCL_TAX_LABELS = ["excl", "exclusive", "excluded", "exic", "exlc", "amount"]
+LINE_VALUE_EXCL_TAX_LABELS = ["excl", "exclusive", "excluded", "exic", "exlc", "exel", "amount"]
 LINE_VALUE_EXCL_TAX_WORDS = ["ex", "exc"]
 # Line column: Tax %
 LINE_TAX_PERCENT_LABELS = ["rate of", "st rate", "tax rate", "tax%", "tax %", "^%"]
@@ -862,11 +895,11 @@ LINE_QUANTITY_LABELS = ["qty", "quantity", "quanity"]
 # Line column: Rate
 LINE_RATE_LABELS = ["rate", "price"]
 # Line column: HS Code
-LINE_HS_CODE_LABELS = ["hs", "h.s"]
+LINE_HS_CODE_LABELS = ["hs", "h.s", "hscode"]
 # Line column: UOM
 LINE_UOM_LABELS = ["uom", "unit"]
 # Line column: Description
-LINE_DESCRIPTION_LABELS = ["desc", "item", "goods", "particular", "product"]
+LINE_DESCRIPTION_LABELS = ["desc", "item", "goods", "particular", "product", "details"]
 # Last chances, when no list above matched
 LINE_VALUE_INCL_TAX_LAST_LABELS = ["total value"]
 LINE_VALUE_EXCL_TAX_LAST_LABELS = ["value"]
@@ -1115,7 +1148,7 @@ def row_text(row):
 
 def is_total_row(row):
     text = row_text(row)
-    if has_word(text, "total", whole=False):
+    if has_word(text, "total", whole=False) or has_word(text, "subtotal", whole=False):
         return True
     for word in split_words(text):
         if looks_like(word, "total"):

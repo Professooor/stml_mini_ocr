@@ -1362,6 +1362,9 @@
                 message: data.invoice.count > 1 ? "Invoice " + data.invoice.index + " of " + data.invoice.count : "",
                 timeout: automatic ? 2000 : 3000
             });
+            if (!automatic) {
+                await offerNewLabels(state.data.page);
+            }
             return true;
         } catch (error) {
             if (Array.isArray(error.details) && error.details.length) {
@@ -1374,6 +1377,28 @@
             state.saving = false;
             saveDraftButton.disabled = false;
             saveChangesButton.disabled = false;
+        }
+    }
+
+    async function offerNewLabels(pageNumber) {
+        try {
+            var result = await App.apiRequest(documentUrl("/invoice-data/pages/" + pageNumber + "/label-suggestions"));
+            for (var i = 0; i < result.length; i++) {
+                var item = result[i];
+                var question = "On the bill, '" + item.value + "' is written after '" + item.label + "'.\n\n" +
+                    "Add '" + item.label + "' as a label for " + FIELDS[item.field].label + "?\n" +
+                    "The next invoices will be read with it.";
+                if (window.confirm(question)) {
+                    await App.apiRequest(documentUrl("/labels"), {
+                        method: "POST",
+                        headers: JSON_HEADERS,
+                        body: JSON.stringify({ field: item.field, label: item.label })
+                    });
+                    App.toast({ type: "success", title: "Label added", message: item.label, timeout: 2500 });
+                }
+            }
+        } catch (error) {
+            console.warn("Label suggestions failed:", error);
         }
     }
 

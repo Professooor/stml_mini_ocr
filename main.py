@@ -11,7 +11,7 @@ from app import config, current_login
 from app.api import health_api, upload_api, document_api, page_image_api, ocr_api, invoice_data_api, frontend_api, document_delete_api, invoice_posting_api, login_api, matching_api
 from app.api.document_access import check_document_org
 from app.api.error_handlers import register_error_handlers
-from app.services import storage_service, ocr_processing_service, login_service
+from app.services import storage_service, ocr_processing_service, login_service, custom_label_service
 
 
 def setup_logging():
@@ -27,6 +27,7 @@ setup_logging()
 @asynccontextmanager
 async def lifespan(app):
     storage_service.ensure_storage_dirs()
+    custom_label_service.load_custom_labels()
     ocr_processing_service.recover_interrupted_jobs()
     ocr_processing_service.start_worker()
     yield
