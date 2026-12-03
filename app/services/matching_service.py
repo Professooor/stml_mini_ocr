@@ -102,6 +102,7 @@ SELECT
     SC_GRN_NUMBER        AS sc_grn_number,
     GRN_NUMBER           AS ebs_grn_number,
     GRN_QUANTITY         AS ebs_grn_quantity,
+    DELIVERED_QUANTITY   AS ebs_delivered_quantity,
     SC_QUANTITY          AS sc_quantity,
     SC_UNIT_PRICE        AS sc_unit_price,
     SC_VALUE_EXCL_TAX    AS sc_value_excl_tax,
@@ -275,29 +276,22 @@ def list_po_lines(po_header_id):
 GRNS_SQL = """
 SELECT
     RSH.RECEIPT_NUM           AS grn_number,
-    TO_CHAR(RT.TRANSACTION_DATE, 'DD-MON-YYYY', 'NLS_DATE_LANGUAGE=ENGLISH') AS grn_date,
-    RT.QUANTITY - NVL (RTV.RETURN_QTY, 0) AS grn_quantity,
+    TO_CHAR(MIN (DECODE (RT.TRANSACTION_TYPE, 'RECEIVE', RT.TRANSACTION_DATE)), 'DD-MON-YYYY', 'NLS_DATE_LANGUAGE=ENGLISH') AS grn_date,
+    SUM (NVL (DECODE (RT.TRANSACTION_TYPE, 'RETURN TO VENDOR', RT.QUANTITY * -1, 'RECEIVE', RT.QUANTITY), 0)) AS grn_quantity,
+    SUM (NVL (DECODE (RT.TRANSACTION_TYPE, 'RETURN TO RECEIVING', RT.QUANTITY * -1, 'DELIVER', RT.QUANTITY), 0)) AS delivered_quantity,
     RT.UNIT_OF_MEASURE        AS grn_uom,
-    RT.TRANSACTION_ID         AS rcv_transaction_id,
+    MIN (DECODE (RT.TRANSACTION_TYPE, 'RECEIVE', RT.TRANSACTION_ID)) AS rcv_transaction_id,
     RT.PO_LINE_LOCATION_ID    AS po_line_location_id
   FROM APPS.RCV_TRANSACTIONS RT,
-       APPS.RCV_SHIPMENT_HEADERS RSH,
-       (SELECT NVL (DEL.PARENT_TRANSACTION_ID, RET.PARENT_TRANSACTION_ID) AS RECEIVE_ID,
-               SUM (RET.QUANTITY)                                         AS RETURN_QTY
-          FROM APPS.RCV_TRANSACTIONS RET,
-               APPS.RCV_TRANSACTIONS DEL
-         WHERE RET.PO_HEADER_ID           = :po_header_id
-           AND RET.PO_LINE_ID             = :po_line_id
-           AND RET.TRANSACTION_TYPE       = 'RETURN TO VENDOR'
-           AND DEL.TRANSACTION_ID (+)     = RET.PARENT_TRANSACTION_ID
-           AND DEL.TRANSACTION_TYPE (+)   = 'DELIVER'
-         GROUP BY NVL (DEL.PARENT_TRANSACTION_ID, RET.PARENT_TRANSACTION_ID)) RTV
+       APPS.RCV_SHIPMENT_HEADERS RSH
  WHERE RT.PO_HEADER_ID       = :po_header_id
    AND RT.PO_LINE_ID         = :po_line_id
-   AND RT.TRANSACTION_TYPE   = 'RECEIVE'
    AND RT.SHIPMENT_HEADER_ID = RSH.SHIPMENT_HEADER_ID
-   AND RTV.RECEIVE_ID (+)    = RT.TRANSACTION_ID
- ORDER BY RSH.RECEIPT_NUM, RT.TRANSACTION_ID"""
+ GROUP BY RSH.RECEIPT_NUM,
+          RT.UNIT_OF_MEASURE,
+          RT.PO_LINE_LOCATION_ID
+HAVING MIN (DECODE (RT.TRANSACTION_TYPE, 'RECEIVE', RT.TRANSACTION_ID)) IS NOT NULL
+ ORDER BY RSH.RECEIPT_NUM"""
 
 
 def list_grns(po_header_id, po_line_id):
@@ -357,6 +351,7 @@ UPDATE {owner}AP_INV_SCAN_L
        PO_UOM              = :po_uom,
        GRN_NUMBER          = :grn_number,
        GRN_QUANTITY        = :grn_quantity,
+       DELIVERED_QUANTITY  = :delivered_quantity,
        INV_QUANTITY        = :inv_quantity,
        PO_UNIT_PRICE       = :po_unit_price,
        VALUE_EXCL_TAX      = :value_excl_tax,
@@ -485,7 +480,7 @@ def check_line(sc_id, line, pos, po_lines_of_po, grns_of_po_line):
         "sc_id": sc_id, "sc_line_no": line["sc_line_no"],
         "po_number": None, "po_header_id": None, "po_line_id": None, "po_line_number": None,
         "inventory_item_id": None, "po_uom": None,
-        "grn_number": None, "grn_quantity": None, "rcv_transaction_id": None, "po_line_location_id": None,
+        "grn_number": None, "grn_quantity": None, "delivered_quantity": None, "rcv_transaction_id": None, "po_line_location_id": None,
         "user_id": login_value("user_id"), "login_id": NO_EBS_LOGIN,
     }
     for key, label in EDIT_NUMBERS:
@@ -517,6 +512,7 @@ def check_line(sc_id, line, pos, po_lines_of_po, grns_of_po_line):
     grn = find_grn(grns_of_po_line[po_line_id], rcv_transaction_id)
     values["grn_number"] = grn["grn_number"]
     values["grn_quantity"] = grn["grn_quantity"]
+    values["delivered_quantity"] = grn["delivered_quantity"]
     values["rcv_transaction_id"] = grn["rcv_transaction_id"]
     values["po_line_location_id"] = grn["po_line_location_id"]
     return values

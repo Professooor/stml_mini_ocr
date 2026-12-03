@@ -88,6 +88,7 @@ CREATE TABLE STM_CUST.AP_INV_SCAN_L
     PO_UOM                    VARCHAR2 (30 CHAR),
     GRN_NUMBER                VARCHAR2 (30 BYTE),
     GRN_QUANTITY              NUMBER,
+    DELIVERED_QUANTITY        NUMBER,
     SC_QUANTITY               NUMBER,
     INV_QUANTITY              NUMBER,
     SC_UNIT_PRICE             NUMBER,

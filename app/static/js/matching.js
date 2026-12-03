@@ -113,6 +113,7 @@
         { key: "grn_number", label: "GRN Number" },
         { key: "grn_date", label: "Date" },
         { key: "grn_quantity", label: "Quantity", number: true },
+        { key: "delivered_quantity", label: "Delivered Qty", number: true },
         { key: "grn_uom", label: "UOM" }
     ];
 
@@ -156,6 +157,7 @@
         { key: "ebs_po_uom", label: "EBS PO UOM" },
         { key: "ebs_po_quantity", label: "EBS PO Line Qty", number: true },
         { key: "ebs_grn_quantity", label: "EBS GRN Qty", number: true },
+        { key: "ebs_delivered_quantity", label: "EBS Delivered Qty", number: true },
         { key: "sc_quantity", label: "Quantity", number: true },
         { key: "ebs_inv_quantity", label: "EBS Quantity", number: true, edit: true, scanKey: "sc_quantity" },
         { key: "sc_unit_price", label: "Rate", number: true, money: true },
@@ -597,6 +599,7 @@
     function fillFromGrn(line, grn) {
         line.ebs_grn_number = grn ? grn.grn_number : null;
         line.ebs_grn_quantity = grn ? grn.grn_quantity : null;
+        line.ebs_delivered_quantity = grn ? grn.delivered_quantity : null;
         line.ebs_rcv_transaction_id = grn ? grn.rcv_transaction_id : null;
         line.ebs_po_line_location_id = grn ? grn.po_line_location_id : null;
         line.grnRow.ebs = grn ? String(grn.grn_number) : "";
