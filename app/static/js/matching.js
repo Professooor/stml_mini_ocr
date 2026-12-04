@@ -1062,9 +1062,9 @@
             return cell;
         }
         if (result.state === "ok") {
-            cell.appendChild(resultBadge("ok", "Match"));
+            cell.appendChild(resultBadge("ok", "Verified"));
         } else {
-            cell.appendChild(resultBadge("stop", result.badge || "Not matched"));
+            cell.appendChild(resultBadge("stop", result.badge || "Review"));
             cell.appendChild(App.el("small", "check-table__reason", result.reason));
         }
         return cell;
@@ -1601,6 +1601,13 @@
         byId("transfer-button").addEventListener("click", function () {
             transferInvoice().catch(showError);
         });
+        byId("post-close").addEventListener("click", closePostPopup);
+        document.addEventListener("keydown", function (event) {
+            // Esc closes the popup only after posting has finished
+            if (event.key === "Escape" && !byId("post-close").hidden) {
+                closePostPopup();
+            }
+        });
     }
 
     async function saveInvoice() {
@@ -1663,13 +1670,20 @@
         button.disabled = true;
         button.classList.add("is-sending");
         byId("transfer-text").textContent = "Posting...";
+        openPostPopup();
         try {
-            await sendMatching();
-            await App.apiRequest("/api/matching/" + currentInvoice.sc_id + "/transfer", { method: "POST" });
-            await reloadInvoice();
+            await runPostStep("save", 30, sendMatching);
+            await runPostStep("send", 65, function () {
+                return App.apiRequest("/api/matching/" + currentInvoice.sc_id + "/transfer", { method: "POST" });
+            });
+            await runPostStep("status", 90, reloadInvoice);
+            finishPostPopup();
             playSentAnimation();
             App.toast({ type: "success", title: "Sent to EBS",
                 message: requestText(currentInvoice) + ebsStatus(currentInvoice).text + "." });
+        } catch (error) {
+            failPostPopup(error.message);
+            throw error;
         } finally {
             button.classList.remove("is-sending");
             showSentState();
@@ -1683,6 +1697,101 @@
         window.setTimeout(function () {
             button.classList.remove("is-done");
         }, 1200);
+    }
+
+    /* ---- 11a. Send: popup with steps (like the Import page) ---- */
+
+    var POST_STEPS = ["save", "send", "status", "done"];
+    var currentPostStep = null;
+
+    function postDialog() {
+        return byId("post-overlay").querySelector(".post-dialog");
+    }
+
+    function openPostPopup() {
+        postDialog().classList.remove("is-success", "is-failed");
+        byId("post-title").textContent = "Posting to Oracle EBS";
+        byId("post-subtitle").textContent = byId("invoice-title").textContent + " · Please keep this page open";
+        byId("post-progress-bar").style.width = "5%";
+        byId("post-close").hidden = true;
+        for (var i = 0; i < POST_STEPS.length; i++) {
+            setPostStep(POST_STEPS[i], null);
+        }
+        currentPostStep = null;
+        byId("post-overlay").hidden = false;
+    }
+
+    // One step: spinner while it works, then a check and the bar moves on
+    async function runPostStep(name, percent, work) {
+        currentPostStep = name;
+        setPostStep(name, "active");
+        await work();
+        setPostStep(name, "done");
+        byId("post-progress-bar").style.width = percent + "%";
+        // short pause so the user can see each step finish
+        await wait(350);
+    }
+
+    function finishPostPopup() {
+        currentPostStep = null;
+        setPostStep("done", "done", requestText(currentInvoice) + ebsStatus(currentInvoice).text + ".");
+        byId("post-progress-bar").style.width = "100%";
+        postDialog().classList.add("is-success");
+        byId("post-title").textContent = "Sent to Oracle EBS";
+        byId("post-subtitle").textContent = byId("invoice-title").textContent + " is posted";
+        showPostClose("Done");
+        window.setTimeout(closePostPopup, 3000);
+    }
+
+    function failPostPopup(message) {
+        if (currentPostStep) {
+            setPostStep(currentPostStep, "failed", message);
+        }
+        postDialog().classList.add("is-failed");
+        byId("post-title").textContent = "Could not post to EBS";
+        byId("post-subtitle").textContent = "See the red step below for the reason.";
+        showPostClose("Close");
+    }
+
+    function showPostClose(text) {
+        byId("post-close").textContent = text;
+        byId("post-close").hidden = false;
+        byId("post-close").focus();
+    }
+
+    function closePostPopup() {
+        byId("post-overlay").hidden = true;
+    }
+
+    // Same look as setStep on the Import page: spinner, check, x or the step's own icon
+    function setPostStep(name, stepState, text) {
+        var step = byId("post-overlay").querySelector('[data-post-step="' + name + '"]');
+        var marker = step.querySelector(".timeline__marker");
+        step.classList.remove("is-active", "is-done", "is-failed");
+        marker.textContent = "";
+        if (stepState === "active") {
+            step.classList.add("is-active");
+            marker.appendChild(App.el("span", "spinner"));
+        } else if (stepState === "done") {
+            step.classList.add("is-done");
+            marker.appendChild(App.icon("check"));
+        } else if (stepState === "failed") {
+            step.classList.add("is-failed");
+            marker.appendChild(App.icon("x"));
+        } else {
+            marker.appendChild(App.icon(marker.getAttribute("data-icon")));
+        }
+        var textElement = step.querySelector("[data-step-text]");
+        if (!textElement.hasAttribute("data-original")) {
+            textElement.setAttribute("data-original", textElement.textContent);
+        }
+        textElement.textContent = text || textElement.getAttribute("data-original");
+    }
+
+    function wait(milliseconds) {
+        return new Promise(function (resolve) {
+            window.setTimeout(resolve, milliseconds);
+        });
     }
 
     /* ---- 11b. Read only ---- */

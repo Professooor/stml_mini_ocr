@@ -297,21 +297,7 @@ body[data-page="login"] .app-main {
     transform: translateY(0) scale(0.98);
 }
 
-/* light sweep across the button on hover */
-.login-submit::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.35) 50%, transparent 70%);
-    transform: translateX(-120%);
-    pointer-events: none;
-}
-
-.login-submit:hover::before {
-    animation: login-sweep 0.9s var(--ease);
-}
-
+/* hover sweep, border beam and glow line come from the shared button animation in base.css */
 .login-submit:hover .login-submit__arrow {
     animation: login-nudge 0.9s var(--ease) infinite;
 }
@@ -331,8 +317,10 @@ body[data-page="login"] .app-main {
     cursor: progress;
 }
 
+/* while signing in, the colour beam keeps running fast around the border */
 .login-submit.is-loading::before {
-    animation: login-sweep 1.3s ease-in-out infinite;
+    opacity: 1;
+    animation: nav-beam 1.2s linear infinite;
 }
 
 .login-submit.is-loading .login-submit__arrow {
@@ -433,11 +421,6 @@ body[data-page="login"] .app-main {
     40%      { transform: translateX(6px); }
     60%      { transform: translateX(-4px); }
     80%      { transform: translateX(4px); }
-}
-
-@keyframes login-sweep {
-    from { transform: translateX(-120%); }
-    to   { transform: translateX(120%); }
 }
 
 @keyframes login-nudge {

@@ -170,6 +170,59 @@
         <a class="button button--primary" href="{{ root_path }}/matching">All invoices</a>
     </div>
 </div>
+
+<!-- Post to EBS popup: shows each step while the invoice is sent, like the Import page -->
+<div class="post-overlay" id="post-overlay" hidden>
+    <section class="card post-dialog" role="dialog" aria-modal="true" aria-labelledby="post-title" aria-live="polite">
+        <div class="post-dialog__head">
+            <div class="post-dialog__ring">
+                <span class="post-dialog__spin" aria-hidden="true"></span>
+                <svg class="icon post-dialog__send" aria-hidden="true"><use href="#i-upload"></use></svg>
+                <svg class="icon post-dialog__done" aria-hidden="true"><use href="#i-check"></use></svg>
+                <svg class="icon post-dialog__fail" aria-hidden="true"><use href="#i-x"></use></svg>
+            </div>
+            <h2 class="post-dialog__title" id="post-title">Posting to Oracle EBS</h2>
+            <p class="post-dialog__subtitle" id="post-subtitle">Please keep this page open</p>
+        </div>
+
+        <div class="progress post-dialog__progress">
+            <div class="progress__bar" id="post-progress-bar"></div>
+        </div>
+
+        <ol class="timeline post-dialog__steps">
+            <li class="timeline__item" data-post-step="save">
+                <span class="timeline__marker" data-icon="refresh"></span>
+                <div class="timeline__content">
+                    <p class="timeline__title">Save reconciliation</p>
+                    <p class="timeline__text" data-step-text>Header and lines are saved.</p>
+                </div>
+            </li>
+            <li class="timeline__item" data-post-step="send">
+                <span class="timeline__marker" data-icon="upload"></span>
+                <div class="timeline__content">
+                    <p class="timeline__title">Send to Oracle EBS</p>
+                    <p class="timeline__text" data-step-text>Invoice goes into the Payables interface.</p>
+                </div>
+            </li>
+            <li class="timeline__item" data-post-step="status">
+                <span class="timeline__marker" data-icon="clock"></span>
+                <div class="timeline__content">
+                    <p class="timeline__title">Read EBS status</p>
+                    <p class="timeline__text" data-step-text>Payables import result is checked.</p>
+                </div>
+            </li>
+            <li class="timeline__item" data-post-step="done">
+                <span class="timeline__marker" data-icon="check"></span>
+                <div class="timeline__content">
+                    <p class="timeline__title">Done</p>
+                    <p class="timeline__text" data-step-text>Invoice is in Oracle EBS.</p>
+                </div>
+            </li>
+        </ol>
+
+        <button type="button" class="button button--primary button--block" id="post-close" hidden>Close</button>
+    </section>
+</div>
 {% endblock %}
 
 {% block page_js %}

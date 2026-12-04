@@ -290,6 +290,55 @@
 
     markActiveNavigation();
 
+    /* ---------------- Nav glider: the pill that slides between links ---------------- */
+
+    function setupNavGlider() {
+        var nav = document.querySelector(".app-nav");
+        var active = document.querySelector(".app-nav__link.is-active");
+        if (!nav || !active) {
+            return;
+        }
+        var links = nav.querySelectorAll(".app-nav__link");
+        var glider = el("span", "app-nav__glider");
+        glider.setAttribute("aria-hidden", "true");
+        nav.insertBefore(glider, nav.firstChild);
+        nav.classList.add("has-glider");
+
+        function moveTo(link) {
+            glider.style.width = link.offsetWidth + "px";
+            glider.style.transform = "translateX(" + link.offsetLeft + "px)";
+            for (var i = 0; i < links.length; i++) {
+                links[i].classList.toggle("is-hot", links[i] === link);
+            }
+        }
+
+        function backToActive() {
+            moveTo(active);
+        }
+
+        moveTo(active);
+        // turn on the slide only after the first position, so the pill does not fly in from the left
+        window.requestAnimationFrame(function () {
+            nav.classList.add("is-ready");
+        });
+
+        for (var i = 0; i < links.length; i++) {
+            links[i].addEventListener("mouseenter", function (event) {
+                moveTo(event.currentTarget);
+            });
+            links[i].addEventListener("focus", function (event) {
+                moveTo(event.currentTarget);
+            });
+            links[i].addEventListener("blur", backToActive);
+        }
+        nav.addEventListener("mouseleave", backToActive);
+        // link widths change when fonts finish loading or the window is resized
+        window.addEventListener("load", backToActive);
+        window.addEventListener("resize", backToActive);
+    }
+
+    setupNavGlider();
+
     /* ---------------- Colour theme ---------------- */
 
     var THEMES = ["system", "light", "dark"];

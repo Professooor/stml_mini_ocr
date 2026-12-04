@@ -529,21 +529,7 @@
     animation: spin 0.7s linear infinite;
 }
 
-/* light sweep across the button */
-.post-button::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.6) 50%, transparent 70%);
-    transform: translateX(-120%);
-    pointer-events: none;
-}
-
-.post-button:hover:not(:disabled)::before {
-    animation: post-sweep 0.9s var(--ease);
-}
-
+/* hover sweep, border beam and glow line come from the shared button animation in base.css */
 .post-button:hover:not(:disabled) .post-button__arrow {
     animation: post-nudge 0.9s var(--ease) infinite;
 }
@@ -564,15 +550,21 @@
     display: block;
 }
 
+/* while sending, the colour beam keeps running fast around the border */
 .post-button.is-sending::before {
-    animation: post-sweep 1.4s ease-in-out infinite;
+    opacity: 1;
+    animation: nav-beam 1.2s linear infinite;
 }
 
+/* while sending, ::after becomes a small line running along the bottom */
 .post-button.is-sending::after {
     content: "";
     position: absolute;
+    top: auto;
+    right: auto;
     left: 0;
     bottom: 0;
+    opacity: 1;
     width: 40%;
     height: 2px;
     border-radius: 2px;
@@ -605,11 +597,6 @@
     animation: post-pop 0.45s var(--ease);
 }
 
-@keyframes post-sweep {
-    from { transform: translateX(-120%); }
-    to   { transform: translateX(120%); }
-}
-
 @keyframes post-nudge {
     0%, 100% { transform: translateX(0); }
     50%      { transform: translateX(3px); }
@@ -639,5 +626,189 @@
     .post-button__check {
         animation: none !important;
         transition: none;
+    }
+}
+
+/* ---------- Post to EBS popup ----------
+   is-working: ring spins around the send icon
+   is-success: ring turns green, check pops, a green wave spreads out
+   is-failed:  ring turns red with an x */
+.post-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: rgba(8, 14, 28, 0.55);
+    backdrop-filter: blur(4px);
+    animation: fade-in 0.2s ease-out;
+}
+
+.post-overlay[hidden] {
+    display: none;
+}
+
+.post-dialog {
+    width: 100%;
+    max-width: 400px;
+    padding: 24px 24px 20px;
+    border-radius: 18px;
+    box-shadow: var(--shadow-lg), 0 30px 80px -36px rgba(71, 118, 245, 0.45);
+    animation: post-dialog-in 0.35s var(--ease);
+}
+
+.post-dialog__head {
+    text-align: center;
+}
+
+/* round badge on top: spinner ring + icon in the middle */
+.post-dialog__ring {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 12px;
+    border-radius: 50%;
+    background: var(--primary-soft);
+    color: var(--primary);
+    transition: background-color 0.3s, color 0.3s;
+}
+
+.post-dialog__ring > .icon {
+    grid-area: 1 / 1;
+    width: 26px;
+    height: 26px;
+}
+
+.post-dialog__spin {
+    position: absolute;
+    inset: 0;
+    border: 3px solid var(--primary-ring);
+    border-top-color: var(--primary-solid);
+    border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+}
+
+.post-dialog__send {
+    animation: post-float 1.2s ease-in-out infinite;
+}
+
+.post-dialog__done,
+.post-dialog__fail {
+    display: none;
+}
+
+.post-dialog.is-success .post-dialog__ring {
+    background: var(--success);
+    color: #FFFFFF;
+    animation: post-wave 1.2s var(--ease);
+}
+
+.post-dialog.is-failed .post-dialog__ring {
+    background: var(--danger);
+    color: #FFFFFF;
+}
+
+.post-dialog.is-success .post-dialog__spin,
+.post-dialog.is-failed .post-dialog__spin,
+.post-dialog.is-success .post-dialog__send,
+.post-dialog.is-failed .post-dialog__send {
+    display: none;
+}
+
+.post-dialog.is-success .post-dialog__done {
+    display: block;
+    animation: post-pop 0.45s var(--ease);
+}
+
+.post-dialog.is-failed .post-dialog__fail {
+    display: block;
+    animation: post-pop 0.45s var(--ease);
+}
+
+.post-dialog__title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.post-dialog__subtitle {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.post-dialog.is-failed .post-dialog__subtitle {
+    color: var(--danger);
+}
+
+.post-dialog__progress {
+    margin: 18px 0;
+}
+
+.post-dialog__progress .progress__bar {
+    transition: width 0.5s var(--ease), background-color 0.3s;
+}
+
+.post-dialog.is-success .post-dialog__progress .progress__bar {
+    background: var(--success);
+}
+
+.post-dialog.is-failed .post-dialog__progress .progress__bar {
+    background: var(--danger);
+}
+
+/* each step slides in one after the other when the popup opens */
+.post-dialog__steps .timeline__item {
+    padding-bottom: 14px;
+    animation: post-step-in 0.35s var(--ease) both;
+}
+
+.post-dialog__steps .timeline__item:nth-child(2) { animation-delay: 0.06s; }
+.post-dialog__steps .timeline__item:nth-child(3) { animation-delay: 0.12s; }
+.post-dialog__steps .timeline__item:nth-child(4) { animation-delay: 0.18s; }
+
+.post-dialog__steps .timeline__item.is-done .timeline__marker {
+    animation: post-pop 0.4s var(--ease);
+}
+
+#post-close {
+    margin-top: 6px;
+    animation: fade-in 0.25s var(--ease);
+}
+
+@keyframes post-dialog-in {
+    from { opacity: 0; transform: translateY(12px) scale(0.96); }
+    to   { opacity: 1; transform: none; }
+}
+
+@keyframes post-step-in {
+    from { opacity: 0; transform: translateX(-8px); }
+    to   { opacity: 1; transform: none; }
+}
+
+@keyframes post-float {
+    0%, 100% { transform: translateY(1px); }
+    50%      { transform: translateY(-3px); }
+}
+
+@keyframes post-wave {
+    0%   { box-shadow: 0 0 0 0 rgba(15, 138, 99, 0.55); }
+    100% { box-shadow: 0 0 0 22px rgba(15, 138, 99, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .post-overlay,
+    .post-dialog,
+    .post-dialog__send,
+    .post-dialog__ring,
+    .post-dialog__done,
+    .post-dialog__fail,
+    .post-dialog__steps .timeline__item,
+    .post-dialog__steps .timeline__marker {
+        animation: none !important;
     }
 }
