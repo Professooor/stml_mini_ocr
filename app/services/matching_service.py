@@ -103,6 +103,8 @@ SELECT
     GRN_NUMBER           AS ebs_grn_number,
     GRN_QUANTITY         AS ebs_grn_quantity,
     DELIVERED_QUANTITY   AS ebs_delivered_quantity,
+    BILLED_QUANTITY      AS ebs_billed_quantity,
+    BILLED_QUANTITY      AS ebs_billed_quantity,
     SC_QUANTITY          AS sc_quantity,
     SC_UNIT_PRICE        AS sc_unit_price,
     SC_VALUE_EXCL_TAX    AS sc_value_excl_tax,
@@ -278,6 +280,7 @@ SELECT
     RSH.RECEIPT_NUM           AS grn_number,
     TO_CHAR(MIN (DECODE (RT.TRANSACTION_TYPE, 'RECEIVE', RT.TRANSACTION_DATE)), 'DD-MON-YYYY', 'NLS_DATE_LANGUAGE=ENGLISH') AS grn_date,
     SUM (NVL (DECODE (RT.TRANSACTION_TYPE, 'RETURN TO VENDOR', RT.QUANTITY * -1, 'RECEIVE', RT.QUANTITY), 0)) AS grn_quantity,
+    SUM (NVL (DECODE (RT.TRANSACTION_TYPE, 'RECEIVE', RT.QUANTITY_BILLED), 0)) AS billed_quantity,
     SUM (NVL (DECODE (RT.TRANSACTION_TYPE, 'RETURN TO RECEIVING', RT.QUANTITY * -1, 'DELIVER', RT.QUANTITY), 0)) AS delivered_quantity,
     RT.UNIT_OF_MEASURE        AS grn_uom,
     MIN (DECODE (RT.TRANSACTION_TYPE, 'RECEIVE', RT.TRANSACTION_ID)) AS rcv_transaction_id,
@@ -352,6 +355,8 @@ UPDATE {owner}AP_INV_SCAN_L
        GRN_NUMBER          = :grn_number,
        GRN_QUANTITY        = :grn_quantity,
        DELIVERED_QUANTITY  = :delivered_quantity,
+       BILLED_QUANTITY     = :billed_quantity,
+       BILLED_QUANTITY = :billed_quantity,
        INV_QUANTITY        = :inv_quantity,
        PO_UNIT_PRICE       = :po_unit_price,
        VALUE_EXCL_TAX      = :value_excl_tax,
@@ -480,7 +485,7 @@ def check_line(sc_id, line, pos, po_lines_of_po, grns_of_po_line):
         "sc_id": sc_id, "sc_line_no": line["sc_line_no"],
         "po_number": None, "po_header_id": None, "po_line_id": None, "po_line_number": None,
         "inventory_item_id": None, "po_uom": None,
-        "grn_number": None, "grn_quantity": None, "delivered_quantity": None, "rcv_transaction_id": None, "po_line_location_id": None,
+        "grn_number": None, "grn_quantity": None, "delivered_quantity": None, "billed_quantity": None, "rcv_transaction_id": None, "po_line_location_id": None,
         "user_id": login_value("user_id"), "login_id": NO_EBS_LOGIN,
     }
     for key, label in EDIT_NUMBERS:
@@ -513,6 +518,7 @@ def check_line(sc_id, line, pos, po_lines_of_po, grns_of_po_line):
     values["grn_number"] = grn["grn_number"]
     values["grn_quantity"] = grn["grn_quantity"]
     values["delivered_quantity"] = grn["delivered_quantity"]
+    values["billed_quantity"] = grn["billed_quantity"]
     values["rcv_transaction_id"] = grn["rcv_transaction_id"]
     values["po_line_location_id"] = grn["po_line_location_id"]
     return values

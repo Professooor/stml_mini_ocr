@@ -8,7 +8,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env", override=False)
 
 # ---------- App (machine values from .env) ----------
-APP_NAME = "Document Automation"
+APP_NAME = "STML AI Hub"
 HOST = os.getenv("APP_HOST", "127.0.0.1")
 PORT = int(os.getenv("APP_PORT", "8001"))
 

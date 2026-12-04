@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Matching{% endblock %}
+{% block title %}Reconcile{% endblock %}
 {% block page_name %}matching{% endblock %}
 
 {% block page_css %}
@@ -9,7 +9,7 @@
 {% endblock %}
 
 {% block content %}
-<div id="matching-root" data-invoice-id="{{ invoice_id }}">
+<div id="matching-root" data-invoice-id="{{ invoice_id }}" data-match-type="{{ request.state.user.responsibility.match_type }}">
 
     <div id="matching-message" role="alert" hidden></div>
 
@@ -67,8 +67,13 @@
             <button type="button" class="button button--sm button--primary" id="save-button">
                 <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>Save Matching
             </button>
-            <button type="button" class="button button--sm button--success" id="transfer-button">
-                <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg><span id="transfer-text">Post to EBS</span>
+            <button type="button" class="button button--sm button--success post-button" id="transfer-button">
+                <span class="post-button__icon" aria-hidden="true">
+                    <svg class="icon post-button__arrow"><use href="#i-arrow-right"></use></svg>
+                    <svg class="icon post-button__check"><use href="#i-check"></use></svg>
+                    <span class="post-button__spinner"></span>
+                </span>
+                <span id="transfer-text">Post to EBS</span>
             </button>
         </div>
 

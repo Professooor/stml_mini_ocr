@@ -8,13 +8,29 @@
 {% endblock %}
 
 {% block content %}
-<section class="card login-card" aria-labelledby="login-title">
-    <div class="card__header">
-        <h1 class="card__title" id="login-title">
-            <svg class="icon" aria-hidden="true">
+<div class="login-brand">
+    <div class="login-brand__company">SAPPHIRE TEXTILE MILLS</div>
+    <div class="login-brand__ltd"><span>LTD.</span></div>
+    <div class="login-brand__product">AI HUB</div>
+    <div class="login-brand__tagline">One Hub. Every Document. Zero Paper.</div>
+</div>
+
+<section class="card login-card{% if error %} has-error{% endif %}" aria-labelledby="login-title">
+    <div class="login-card__header">
+        <span class="login-card__mark" aria-hidden="true">
+            <svg class="icon">
                 <use href="#i-scan"></use>
-            </svg>Login
-        </h1>
+            </svg>
+        </span>
+        <div>
+            {% if not user %}
+            <h1 class="login-card__title" id="login-title">Welcome back</h1>
+            <p class="login-card__subtitle">Sign in with your Oracle EBS account</p>
+            {% else %}
+            <h1 class="login-card__title" id="login-title">Choose responsibility</h1>
+            <p class="login-card__subtitle">Pick where you want to work today</p>
+            {% endif %}
+        </div>
     </div>
 
     <div class="card__body login-form">
@@ -27,53 +43,89 @@
         {% endif %}
 
         {% if not user %}
-        <form class="login-form" method="post" action="{{ root_path }}/login">
-            <p class="text-muted">Use your Oracle EBS username and password.</p>
+        <form class="login-form" method="post" action="{{ root_path }}/login" data-login-form>
             <div>
                 <label class="login-form__label" for="username">Username</label>
-                <input class="form-input" type="text" id="username" name="username" autocomplete="username" required
-                    autofocus>
+                <div class="login-input">
+                    <svg class="icon login-input__icon" aria-hidden="true">
+                        <use href="#i-user"></use>
+                    </svg>
+                    <input class="form-input" type="text" id="username" name="username" autocomplete="username"
+                        placeholder="Oracle EBS username" required autofocus>
+                </div>
             </div>
             <div>
                 <label class="login-form__label" for="password">Password</label>
-                <input class="form-input" type="password" id="password" name="password" autocomplete="current-password"
-                    required>
+                <div class="login-input">
+                    <svg class="icon login-input__icon" aria-hidden="true">
+                        <use href="#i-lock"></use>
+                    </svg>
+                    <input class="form-input login-input__password" type="password" id="password" name="password"
+                        autocomplete="current-password" placeholder="Password" required>
+                    <button type="button" class="login-input__toggle" data-password-toggle aria-label="Show password"
+                        title="Show password">
+                        <svg class="icon login-input__eye" aria-hidden="true">
+                            <use href="#i-eye"></use>
+                        </svg>
+                        <svg class="icon login-input__eye-off" aria-hidden="true">
+                            <use href="#i-eye-off"></use>
+                        </svg>
+                    </button>
+                </div>
+                <p class="login-caps" data-caps-hint hidden>
+                    <svg class="icon" aria-hidden="true">
+                        <use href="#i-warning"></use>
+                    </svg>Caps Lock is on
+                </p>
             </div>
-            <button type="submit" class="button button--primary button--lg button--block">
-                <span>Login</span>
-                <svg class="icon" aria-hidden="true">
+            <button type="submit" class="button button--primary button--lg button--block login-submit" data-submit
+                data-loading-text="Signing in...">
+                <span data-submit-text>Sign in</span>
+                <svg class="icon login-submit__arrow" aria-hidden="true">
                     <use href="#i-arrow-right"></use>
                 </svg>
+                <span class="login-submit__spinner" aria-hidden="true"></span>
             </button>
         </form>
 
-
-
         {% else %}
-        <p class="text-muted">Logged in as <strong>{{ user.username }}</strong></p>
-
-
+        <div class="login-user">
+            <span class="login-user__avatar" aria-hidden="true">{{ user.username[:1] }}</span>
+            <div class="login-user__text">
+                <span class="login-user__label">Signed in as</span>
+                <span class="login-user__name">{{ user.username }}</span>
+            </div>
+            <svg class="icon login-user__check" aria-hidden="true">
+                <use href="#i-check"></use>
+            </svg>
+        </div>
 
         {% if responsibilities %}
-        <form class="login-form" method="post" action="{{ root_path }}/responsibility">
-            <div>
-                <label class="login-form__label" for="match_type">Match type</label>
-                <select class="form-input" id="match_type" name="match_type" required autofocus>
-                    <option value="">Select...</option>
-                    <option value="P">PO Matching</option>
-                    <option value="O">Others</option>
-                </select>
-            </div>
+        <form class="login-form" method="post" action="{{ root_path }}/responsibility" data-login-form>
+            {# Match type is always PO Matching for now (the Others choice is hidden) #}
+            <input type="hidden" name="match_type" value="P">
             <div>
                 <label class="login-form__label" for="choice">Responsibility</label>
-                <select class="form-input" id="choice" name="choice" required>
-                    <option value="">Select...</option>
-                    {% for item in responsibilities %}
-                    <option value="{{ item.choice }}">{{ item.name }}</option>
-                    {% endfor %}
-                </select>
+                <div class="login-input">
+                    <svg class="icon login-input__icon" aria-hidden="true">
+                        <use href="#i-layers"></use>
+                    </svg>
+                    <select class="form-input" id="choice" name="choice" required autofocus>
+                        <option value="">Select...</option>
+                        {% for item in responsibilities %}
+                        <option value="{{ item.choice }}">{{ item.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
             </div>
-            <button type="submit" class="button button--primary button--lg button--block">Enter</button>
+            <button type="submit" class="button button--primary button--lg button--block login-submit" data-submit
+                data-loading-text="Opening...">
+                <span data-submit-text>Enter</span>
+                <svg class="icon login-submit__arrow" aria-hidden="true">
+                    <use href="#i-arrow-right"></use>
+                </svg>
+                <span class="login-submit__spinner" aria-hidden="true"></span>
+            </button>
         </form>
         {% elif not error %}
         <div class="alert alert--warning">You have no active responsibility in Oracle EBS.</div>
@@ -83,6 +135,16 @@
             <button type="submit" class="button button--ghost button--block">Use another user</button>
         </form>
         {% endif %}
+
+        <p class="login-secure">
+            <svg class="icon" aria-hidden="true">
+                <use href="#i-shield"></use>
+            </svg>Secured with your Oracle EBS account
+        </p>
     </div>
 </section>
+{% endblock %}
+
+{% block page_js %}
+<script src="{{ root_path }}/static/js/login.js?v={{ static_version }}"></script>
 {% endblock %}

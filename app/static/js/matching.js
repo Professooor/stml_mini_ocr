@@ -5,6 +5,8 @@
 
     var root = document.getElementById("matching-root");
     var invoiceId = root.getAttribute("data-invoice-id");
+    // "P" = PO Matching, "O" = Others (no PO, PO line or GRN on the page)
+    var IS_PO_MATCHING = root.getAttribute("data-match-type") !== "O";
     var currentInvoice = null;
     var allInvoices = [];
 
@@ -21,7 +23,7 @@
 
     function showValue(field, value) {
         if (value === null || value === undefined || value === "") {
-            return "-";
+            return "";
         }
         return field.money ? money(value) : String(value);
     }
@@ -114,10 +116,11 @@
         { key: "grn_date", label: "Date" },
         { key: "grn_quantity", label: "Quantity", number: true },
         { key: "delivered_quantity", label: "Delivered Qty", number: true },
+        { key: "billed_quantity", label: "Billed Qty", number: true },
         { key: "grn_uom", label: "UOM" }
     ];
 
-    var HEADER_ROWS = [
+    var ALL_HEADER_ROWS = [
         { key: "batch_name", label: "Batch Name", ebsKey: "ebs_batch_name", lovColumns: BATCH_LOV_COLUMNS },
         { key: "supplier", label: "Supplier Name", scanKey: "sc_vendor_name", ebsKey: "ebs_vendor_name",
             lovColumns: SUPPLIER_LOV_COLUMNS, compare: "supplier" },
@@ -130,7 +133,7 @@
             compare: "text" },
         { key: "fbr_invoice", label: "FBR Invoice Number", scanKey: "sc_fbr_invoice_no", ebsKey: "ebs_fbr_invoice_no",
             compare: "text" },
-        { key: "po", label: "PO Number", scanKey: "sc_po_number", ebsKey: "ebs_po_number", compare: "text" },
+        { key: "po", label: "PO Number", scanKey: "sc_po_number", ebsKey: "ebs_po_number", compare: "text", poOnly: true },
         { key: "currency", label: "Currency", scanKey: "sc_currency_code", ebsKey: "ebs_currency_code",
             lovColumns: CURRENCY_LOV_COLUMNS, compare: "text" },
         { key: "subtotal", label: "Value excl. Tax", scanKey: "sc_value_excl_tax", money: true },
@@ -142,22 +145,26 @@
         { key: "further_tax", label: "Further Tax", scanKey: "sc_further_tax", money: true },
         { key: "total_quantity", label: "Total Quantity", scanKey: "sc_quantity" }
     ];
+    var HEADER_ROWS = ALL_HEADER_ROWS.filter(function (row) {
+        return IS_PO_MATCHING || !row.poOnly;
+    });
 
-    var LINE_COLUMNS = [
+    var ALL_LINE_COLUMNS = [
         { key: "sc_line_no", label: "#" },
-        { key: "sc_po_number", label: "PO Number" },
-        { key: "ebs_po_number", label: "EBS PO Number", lov: "po" },
-        { key: "ebs_po_line_number", label: "EBS PO Line Number", lov: "po_line" },
-        { key: "sc_grn_number", label: "GRN Number" },
-        { key: "ebs_grn_number", label: "EBS GRN Number", lov: "grn" },
+        { key: "sc_po_number", label: "PO Number", poOnly: true },
+        { key: "ebs_po_number", label: "EBS PO Number", lov: "po", poOnly: true },
+        { key: "ebs_po_line_number", label: "EBS PO Line Number", lov: "po_line", poOnly: true },
+        { key: "sc_grn_number", label: "GRN Number", poOnly: true },
+        { key: "ebs_grn_number", label: "EBS GRN Number", lov: "grn", poOnly: true },
         { key: "sc_desc", label: "Description" },
-        { key: "ebs_item_description", label: "EBS Item Description" },
-        { key: "ebs_item_code", label: "EBS Item Code" },
+        { key: "ebs_item_description", label: "EBS Item Description", poOnly: true },
+        { key: "ebs_item_code", label: "EBS Item Code", poOnly: true },
         { key: "sc_uom", label: "UOM" },
-        { key: "ebs_po_uom", label: "EBS PO UOM" },
-        { key: "ebs_po_quantity", label: "EBS PO Line Qty", number: true },
-        { key: "ebs_grn_quantity", label: "EBS GRN Qty", number: true },
-        { key: "ebs_delivered_quantity", label: "EBS Delivered Qty", number: true },
+        { key: "ebs_po_uom", label: "EBS PO UOM", poOnly: true },
+        { key: "ebs_po_quantity", label: "EBS PO Line Qty", number: true, poOnly: true },
+        { key: "ebs_grn_quantity", label: "EBS GRN Qty", number: true, poOnly: true },
+        { key: "ebs_delivered_quantity", label: "EBS Delivered Qty", number: true, poOnly: true },
+        { key: "ebs_billed_quantity", label: "EBS Billed Qty", number: true, poOnly: true },
         { key: "sc_quantity", label: "Quantity", number: true },
         { key: "ebs_inv_quantity", label: "EBS Quantity", number: true, edit: true, scanKey: "sc_quantity" },
         { key: "sc_unit_price", label: "Rate", number: true, money: true },
@@ -172,6 +179,9 @@
         { key: "ebs_value_incl_tax", label: "EBS Value incl. Tax", number: true, edit: true, scanKey: "sc_value_incl_tax" },
         { key: "sc_hs_code", label: "HS Code" }
     ];
+    var LINE_COLUMNS = ALL_LINE_COLUMNS.filter(function (column) {
+        return IS_PO_MATCHING || !column.poOnly;
+    });
 
     /* ---------------- 2. Load ---------------- */
 
@@ -222,7 +232,10 @@
 
         invoice.poLinesOfPo = {};
         invoice.grnsOfPoLine = {};
-        await loadPos(invoice);
+        invoice.pos = [];
+        if (IS_PO_MATCHING) {
+            await loadPos(invoice);
+        }
         await prepareLines(invoice);
         return invoice;
     }
@@ -430,6 +443,9 @@
         for (var i = 0; i < invoice.lines.length; i++) {
             var line = invoice.lines[i];
             addLovRows(invoice, line);
+            if (!IS_PO_MATCHING) {
+                continue;
+            }
             await showSavedChoices(invoice, line);
             await fillPoFromScan(invoice, line);
             await matchPoLine(invoice, line);
@@ -600,6 +616,7 @@
         line.ebs_grn_number = grn ? grn.grn_number : null;
         line.ebs_grn_quantity = grn ? grn.grn_quantity : null;
         line.ebs_delivered_quantity = grn ? grn.delivered_quantity : null;
+        line.ebs_billed_quantity = grn ? grn.billed_quantity : null;
         line.ebs_rcv_transaction_id = grn ? grn.rcv_transaction_id : null;
         line.ebs_po_line_location_id = grn ? grn.po_line_location_id : null;
         line.grnRow.ebs = grn ? String(grn.grn_number) : "";
@@ -1170,6 +1187,9 @@
     }
 
     function lineIsMatched(line) {
+        if (!IS_PO_MATCHING) {
+            return true;
+        }
         return Boolean(line.ebs_po_header_id && line.ebs_po_line_id && line.ebs_rcv_transaction_id);
     }
 
@@ -1185,6 +1205,9 @@
             return "Scan: " + scan;
         }
         if (!lineIsMatched(line)) {
+            return "";
+        }
+        if (!IS_PO_MATCHING) {
             return "";
         }
         if (column.key === "ebs_inv_quantity" && ebsNumber > Number(line.ebs_grn_quantity)) {
@@ -1635,17 +1658,31 @@
     /* ---- 11a. Send ---- */
 
     async function transferInvoice() {
+        var button = byId("transfer-button");
         byId("save-button").disabled = true;
-        byId("transfer-button").disabled = true;
+        button.disabled = true;
+        button.classList.add("is-sending");
+        byId("transfer-text").textContent = "Posting...";
         try {
             await sendMatching();
             await App.apiRequest("/api/matching/" + currentInvoice.sc_id + "/transfer", { method: "POST" });
             await reloadInvoice();
+            playSentAnimation();
             App.toast({ type: "success", title: "Sent to EBS",
                 message: requestText(currentInvoice) + ebsStatus(currentInvoice).text + "." });
         } finally {
+            button.classList.remove("is-sending");
             showSentState();
         }
+    }
+
+    // Green ring + check pop for a moment after a successful post
+    function playSentAnimation() {
+        var button = byId("transfer-button");
+        button.classList.add("is-done");
+        window.setTimeout(function () {
+            button.classList.remove("is-done");
+        }, 1200);
     }
 
     /* ---- 11b. Read only ---- */
@@ -1665,6 +1702,7 @@
         byId("save-button").disabled = locked;
         byId("transfer-button").disabled = locked;
         byId("transfer-text").textContent = sent ? "Sent to EBS" : "Post to EBS";
+        byId("transfer-button").classList.toggle("is-sent", sent);
         if (sent) {
             byId("transfer-button").title = requestText(currentInvoice);
         } else if (locked) {

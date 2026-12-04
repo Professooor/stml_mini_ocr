@@ -56,6 +56,24 @@
             <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
             <circle cx="12" cy="12" r="3" />
         </symbol>
+        <symbol id="i-eye-off" viewBox="0 0 24 24">
+            <path d="M3 3l18 18" />
+            <path d="M10.6 5.1A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2" />
+            <path d="M6.6 6.6C3.9 8.3 2 12 2 12s3.5 7 10 7a10.6 10.6 0 0 0 5.4-1.4" />
+            <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+        </symbol>
+        <symbol id="i-user" viewBox="0 0 24 24">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 21a8 8 0 0 1 16 0" />
+        </symbol>
+        <symbol id="i-lock" viewBox="0 0 24 24">
+            <rect x="4" y="11" width="16" height="10" rx="2" />
+            <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+        </symbol>
+        <symbol id="i-shield" viewBox="0 0 24 24">
+            <path d="M12 3 4 6v6c0 5 3.4 8.4 8 9 4.6-.6 8-4 8-9V6z" />
+            <path d="m9 12 2 2 4-4" />
+        </symbol>
         <symbol id="i-check" viewBox="0 0 24 24">
             <path d="M20 6 9 17l-5-5" />
         </symbol>
@@ -165,6 +183,10 @@
         <symbol id="i-match" viewBox="0 0 24 24">
             <path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4" />
         </symbol>
+        <symbol id="i-toggle" viewBox="0 0 24 24">
+            <rect x="2" y="6" width="20" height="12" rx="6" />
+            <circle cx="16" cy="12" r="2" />
+        </symbol>
         <symbol id="i-logout" viewBox="0 0 24 24">
             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
             <path d="m16 17 5-5-5-5" />
@@ -183,8 +205,8 @@
                     </svg>
                 </span>
                 <span class="brand__text">
-                    <span class="brand__name">{{ app_name }}</span>
-                    <span class="brand__tagline">PDF pages &middot; OCR &middot; Review</span>
+                    <span class="brand__name">Sapphire Textile Mills <sup class="brand__ltd">LTD</sup></span>
+                    <span class="brand__tagline">AI Hub &middot; One Hub. Every Document. Zero Paper.</span>
                 </span>
             </a>
 
@@ -205,28 +227,38 @@
                     <svg class="icon" aria-hidden="true">
                         <use href="#i-match"></use>
                     </svg>
-                    <span class="app-nav__label">Matching</span>
+                    <span class="app-nav__label">Reconcile</span>
                 </a>
             </nav>
 
-            {% if request.state.user %}
-            {% set responsibility = request.state.user.responsibility %}
+            {# The login page does not set request.state.user, but it passes "user" itself #}
+            {% set header_user = request.state.user or user %}
+            {% if header_user %}
+            {% set responsibility = header_user.responsibility %}
             {% if responsibility %}
             <a class="app-user" href="{{ root_path }}/login" title="Change responsibility">
-                <span class="app-user__name">{{ request.state.user.username }}</span>
-                                <span class="app-user__resp"><span class="app-user__resp-name"><span class="app-user__match">{{ 'PO Matching' if responsibility.match_type == 'P' else 'Others' }} &middot;</span> {{ responsibility.name }} &middot; </span><span class="app-user__org">{{ responsibility.org_code }} - {{ responsibility.org_name }}</span></span>
+                <span class="app-user__name">{{ header_user.username }}</span>
+                <span class="app-user__resp"><span class="app-user__resp-name"><span class="app-user__match">{{ 'PO
+                            Matching' if responsibility.match_type == 'P' else 'Others' }} &middot;</span> {{
+                        responsibility.name }} &middot; </span><span class="app-user__org">{{ responsibility.org_code }}
+                        - {{ responsibility.org_name }}</span></span>
             </a>
+            {# Switch button hidden for now: everyone works in PO Matching. Set to true to show it again. #}
+            {% set show_match_switch = false %}
+            {% if show_match_switch %}
             <form class="app-logout-form" method="post" action="{{ root_path }}/match-type">
                 {% set other = 'O' if responsibility.match_type == 'P' else 'P' %}
                 {% set other_name = 'Others' if other == 'O' else 'PO Matching' %}
                 <input type="hidden" name="match_type" value="{{ other }}">
-                <button type="submit" class="app-logout" aria-label="Switch to {{ other_name }}" title="Switch to {{ other_name }}">
+                <button type="submit" class="app-logout" aria-label="Switch to {{ other_name }}"
+                    title="Switch to {{ other_name }}">
                     <svg class="icon" aria-hidden="true">
-                        <use href="#i-match"></use>
+                        <use href="#i-toggle"></use>
                     </svg>
                     <span class="app-logout__text">Switch to {{ other_name }}</span>
                 </button>
             </form>
+            {% endif %}
             {% endif %}
             <form class="app-logout-form" method="post" action="{{ root_path }}/logout">
                 <button type="submit" class="app-logout" aria-label="Logout" title="Logout">

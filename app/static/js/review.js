@@ -661,7 +661,7 @@
         reviewFileIcon.appendChild(App.icon(pdf ? "file" : "image"));
         reviewMeta.textContent =
             String(info.file_type || "").toUpperCase() + " · " + count + (count === 1 ? " page" : " pages") + " · " +
-            (info.dpi ? info.dpi + " DPI" : "original resolution");
+            (info.dpi ? info.dpi + " DPI" : "original resolution") + " · ID " + documentId;
         renderThumbnails();
         updateOcrBanner();
     }
@@ -900,8 +900,8 @@
         box.textContent = "";
         addTotal(box, "Lines", money(lines));
         addTotal(box, "Sales tax", money(tax));
-        addTotal(box, "Discount", discount ? money(discount) : DASH);
-        addTotal(box, "Further tax", furtherTax ? money(furtherTax) : DASH);
+        addTotal(box, "Discount", discount ? money(discount) : "");
+        addTotal(box, "Further tax", furtherTax ? money(furtherTax) : "");
         addTotal(box, "Total", money(total));
 
         var result = App.el("div", "review-totals__item");
@@ -1098,7 +1098,7 @@
             if (numbers.length === 1) {
                 shown = numbers[0];
             }
-            inputs[i].placeholder = shown || DASH;
+            inputs[i].placeholder = shown || "";
         }
     }
 
@@ -1363,7 +1363,7 @@
                 timeout: automatic ? 2000 : 3000
             });
             if (!automatic) {
-                await offerNewLabels(state.data.page);
+                await addNewLabels(state.data.page);
             }
             return true;
         } catch (error) {
@@ -1380,22 +1380,22 @@
         }
     }
 
-    async function offerNewLabels(pageNumber) {
+    async function addNewLabels(pageNumber) {
         try {
             var result = await App.apiRequest(documentUrl("/invoice-data/pages/" + pageNumber + "/label-suggestions"));
             for (var i = 0; i < result.length; i++) {
                 var item = result[i];
-                var question = "On the bill, '" + item.value + "' is written after '" + item.label + "'.\n\n" +
-                    "Add '" + item.label + "' as a label for " + FIELDS[item.field].label + "?\n" +
-                    "The next invoices will be read with it.";
-                if (window.confirm(question)) {
-                    await App.apiRequest(documentUrl("/labels"), {
-                        method: "POST",
-                        headers: JSON_HEADERS,
-                        body: JSON.stringify({ field: item.field, label: item.label })
-                    });
-                    App.toast({ type: "success", title: "Label added", message: item.label, timeout: 2500 });
-                }
+                await App.apiRequest(documentUrl("/labels"), {
+                    method: "POST",
+                    headers: JSON_HEADERS,
+                    body: JSON.stringify({ field: item.field, label: item.label })
+                });
+                App.toast({
+                    type: "success",
+                    title: "Label learned",
+                    message: "'" + item.label + "' for " + FIELDS[item.field].label,
+                    timeout: 2500
+                });
             }
         } catch (error) {
             console.warn("Label suggestions failed:", error);
