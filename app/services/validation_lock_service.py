@@ -38,7 +38,7 @@ def locked_by_other(sc_id, token):
 
 def locked_message(lock):
     since = time.strftime("%H:%M", time.localtime(lock["since"]))
-    return (lock["username"] + " has this invoice open in Matching since " + since +
+    return (lock["username"] + " has this invoice open in Validation since " + since +
             ". You can open it when they leave it.")
 
 

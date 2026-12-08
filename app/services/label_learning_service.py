@@ -27,50 +27,19 @@ FIELD_LABELS = {
 }
 
 
+def list_name_of(field):
+    return FIELD_LABELS[field][0]
+
+
+def check_of(field):
+    return FIELD_LABELS[field][1]
+
+
 def label_list_of(field):
-    list_name, check = FIELD_LABELS[field]
-    return getattr(extraction, list_name)
+    return getattr(extraction, list_name_of(field))
 
 
-# ---------- 2. Add a label to its list in invoice_extraction_service.py ----------
-
-
-def code_file():
-    return Path(extraction.__file__)
-
-
-def add_label(field, label):
-    if field not in FIELD_LABELS:
-        raise ServiceError("Labels can not be added for this field.", 400, "UNKNOWN_LABEL_FIELD")
-    label = clean_label(label)
-    if label is None:
-        raise ServiceError("A label must be 2 to 30 letters, with no digits.", 400, "INVALID_LABEL")
-
-    with file_lock:
-        if label not in label_list_of(field):
-            list_name, check = FIELD_LABELS[field]
-            write_label_in_code(list_name, label)
-            label_list_of(field).append(label)
-    return {"field": field, "label": label}
-
-
-def write_label_in_code(list_name, label):
-    with open(code_file(), encoding="utf-8", newline="") as file:
-        code = file.read()
-
-    start = code.find("\n" + list_name + " = [")
-    if start < 0:
-        raise ServiceError(list_name + " was not found in the code.", 500, "LABEL_LIST_NOT_FOUND")
-    end = code.find("]", start)
-
-    newline = "\n"
-    if "\r\n" in code:
-        newline = "\r\n"
-    spaces = " " * (len(list_name) + 4)
-    code = code[:end] + "," + newline + spaces + '"' + label + '"' + code[end:]
-
-    with open(code_file(), "w", encoding="utf-8", newline="") as file:
-        file.write(code)
+# ---------- 2. Is this a good, new label? ----------
 
 
 def clean_label(text):
@@ -104,7 +73,55 @@ def is_new_label(label):
     return True
 
 
-# ---------- 3. Learn a label from a value the user corrected ----------
+def has_label_inside(label, known):
+    if len(known) < 3:
+        return False
+    position = label.find(known)
+    return position > 0 and label[position - 1] == " "
+
+
+# ---------- 3. Add a label to its list in invoice_extraction_service.py ----------
+
+
+def code_file():
+    return Path(extraction.__file__)
+
+
+def add_label(field, label):
+    if field not in FIELD_LABELS:
+        raise ServiceError("Labels can not be added for this field.", 400, "UNKNOWN_LABEL_FIELD")
+    label = clean_label(label)
+    if label is None:
+        raise ServiceError("A label must be 2 to 30 letters, with no digits.", 400, "INVALID_LABEL")
+
+    with file_lock:
+        label_list = label_list_of(field)
+        if label not in label_list:
+            write_label_in_code(list_name_of(field), label)
+            label_list.append(label)
+    return {"field": field, "label": label}
+
+
+def write_label_in_code(list_name, label):
+    with open(code_file(), encoding="utf-8", newline="") as file:
+        code = file.read()
+
+    start = code.find("\n" + list_name + " = [")
+    if start < 0:
+        raise ServiceError(list_name + " was not found in the code.", 500, "LABEL_LIST_NOT_FOUND")
+    end = code.find("]", start)
+
+    newline = "\n"
+    if "\r\n" in code:
+        newline = "\r\n"
+    spaces = " " * (len(list_name) + 4)
+    code = code[:end] + "," + newline + spaces + '"' + label + '"' + code[end:]
+
+    with open(code_file(), "w", encoding="utf-8", newline="") as file:
+        file.write(code)
+
+
+# ---------- 4. Learn a label from a value the user corrected ----------
 
 
 def suggest_labels(document_id, page_number):
@@ -112,13 +129,12 @@ def suggest_labels(document_id, page_number):
     lines = ocr_service.get_page_result(document_id, page_number)["lines"]
     suggestions = []
     for field in FIELD_LABELS:
-        list_name, check = FIELD_LABELS[field]
         value = invoice["values"].get(field)
         if not value or value == invoice["extracted"].get(field):
             continue
         if extraction.to_number(value) == 0:
             continue
-        label = find_label_of_value(lines, value, check)
+        label = find_label_of_value(lines, value, check_of(field))
         if label and is_new_label(label):
             suggestions.append({"field": field, "label": label, "value": value})
     return suggestions
@@ -162,17 +178,21 @@ def same_value(found, value):
 def text_on_the_left(lines, value_line):
     best = None
     for other in lines:
-        if other is value_line or other["box"][2] > value_line["box"][0]:
+        if other is value_line:
+            continue
+        if other["box"][2] > value_line["box"][0]:
             continue
         same_row = abs(extraction.middle_y(other) - extraction.middle_y(value_line)) <= 12
-        if same_row and (best is None or other["box"][2] > best["box"][2]):
+        if not same_row:
+            continue
+        if best is None or other["box"][2] > best["box"][2]:
             best = other
     if best is None:
         return ""
     return best["text"]
 
 
-# ---------- 4. Learn the labels of a new bill (after OCR, before extraction) ----------
+# ---------- 5. Learn the labels of a new bill (after OCR, before extraction) ----------
 
 
 def learn_labels(lines):
@@ -212,15 +232,8 @@ def field_of_new_label(label):
     return fields[0]
 
 
-def has_label_inside(label, known):
-    if len(known) < 3:
-        return False
-    position = label.find(known)
-    return position > 0 and label[position - 1] == " "
-
-
 def value_is_good(field, value):
-    list_name, check = FIELD_LABELS[field]
     if field in ("invoice_number", "po_number") and extraction.normalize_date(value):
         return False
+    check = check_of(field)
     return bool(check(value))

@@ -1053,7 +1053,7 @@
 
 @media (max-width: 520px) {
     .upload-form > .dropzone .dropzone__label,
-        .dropzone__label {
+    .dropzone__label {
         padding: 24px 18px;
     }
 
@@ -1160,8 +1160,8 @@
 
 @media (max-width: 520px) {
     .upload-form > .dropzone .dropzone__label,
-        .dropzone__label,
-        .form-section .dropzone__label {
+    .dropzone__label,
+    .form-section .dropzone__label {
         grid-template-columns: minmax(0, 1fr);
         grid-template-areas:
         "icon"
@@ -1283,15 +1283,15 @@
 
 @media (prefers-reduced-motion: reduce) {
     .dz-papers,
-        .dz-folder-front,
-        .dropzone__button {
+    .dz-folder-front,
+    .dropzone__button {
         transition: none;
     }
 }
 
 @media (max-width: 520px) {
     .upload-form .form-section .dropzone .dropzone__label,
-        .form-section .file-loader {
+    .form-section .file-loader {
         min-height: 280px;
         padding: 18px 16px 20px;
     }
@@ -1299,7 +1299,7 @@
 
 @media (min-width: 521px) {
     .upload-form .form-section .dropzone .dropzone__label,
-        .form-section .file-loader {
+    .form-section .file-loader {
         min-height: 274px;
     }
 }

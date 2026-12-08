@@ -736,7 +736,7 @@
         }
         var open = nextOpenPage(0, 1);
         if (open === null) {
-            window.location.href = App.url("/matching");
+            window.location.href = App.url("/validation");
             return;
         }
         selectPage(open);
@@ -987,13 +987,13 @@
         var saved = Boolean(state.data && state.data.status === "saved");
         postButton.disabled = !enabled || !saved || state.dirty || state.posting;
         if (!enabled) {
-            postButton.title = "Posting to matching is not set up in this project.";
+            postButton.title = "Posting to Validation is not set up in this project.";
         } else if (state.dirty) {
             postButton.title = "Save your changes first.";
         } else if (state.data && !saved) {
             postButton.title = "Use Save changes first. Only saved invoices can be posted.";
         } else {
-            postButton.title = "Send this saved invoice to matching. It cannot be changed afterwards.";
+            postButton.title = "Post this saved invoice to Validation. It cannot be changed afterwards.";
         }
     }
 
@@ -1433,7 +1433,7 @@
         try {
             var posted = await postToDatabase(state.data.page);
             var scId = posted && posted.posting ? posted.posting.staging_id : null;
-            window.location.href = App.url(scId ? "/matching/" + scId : "/matching");
+            window.location.href = App.url(scId ? "/validation/" + scId : "/validation");
         } catch (error) {
             App.showMessage(reviewMessage, "error", error.message);
             App.toast({ type: "error", title: "Not transferred", message: error.message });
@@ -1458,7 +1458,7 @@
             return;
         }
         if (!window.confirm(count + (count === 1 ? " saved invoice" : " saved invoices") +
-                " will be posted to matching. After posting they can no longer be changed here. Continue?")) {
+                " will be posted to Validation. After posting they can no longer be changed here. Continue?")) {
             return;
         }
         state.postingAll = true;

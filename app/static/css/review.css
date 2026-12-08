@@ -1282,13 +1282,13 @@ select.form-input {
 
 @media (max-width: 640px) {
     .form-grid,
-        .form-grid--three {
+    .form-grid--three {
         grid-template-columns: minmax(0, 1fr);
     }
 
     .form-pane__header,
-        .form-pane__scroll,
-        .form-pane__footer {
+    .form-pane__scroll,
+    .form-pane__footer {
         padding-left: 16px;
         padding-right: 16px;
     }
@@ -1302,7 +1302,7 @@ select.form-input {
     }
 
     .doc-table th:nth-child(2),
-        .doc-table td:nth-child(2) {
+    .doc-table td:nth-child(2) {
         display: none;
     }
 
@@ -1654,9 +1654,9 @@ select.form-input {
 
 @media (prefers-reduced-motion: reduce) {
     .invoice-bar.is-loading::after,
-        .invoice-form.is-loading input,
-        .invoice-form.is-loading textarea,
-        .invoice-form.is-loading select {
+    .invoice-form.is-loading input,
+    .invoice-form.is-loading textarea,
+    .invoice-form.is-loading select {
         animation: none;
     }
 }

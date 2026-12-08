@@ -1,6 +1,7 @@
 from importlib.metadata import PackageNotFoundError, version
 
 from fastapi import APIRouter, Request
+from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from app import config
@@ -59,11 +60,21 @@ def review_document_page(request: Request, document_id: str):
     return render_page(request, "review.html", {"document_id": document_id})
 
 
+@router.get("/validation")
+def validation_list_page(request: Request):
+    return render_page(request, "validation.html", {"invoice_id": ""})
+
+
+@router.get("/validation/{invoice_id}")
+def validation_invoice_page(request: Request, invoice_id: int):
+    return render_page(request, "validation.html", {"invoice_id": invoice_id})
+
+
 @router.get("/matching")
-def matching_list_page(request: Request):
-    return render_page(request, "matching.html", {"invoice_id": ""})
+def old_matching_list_page(request: Request):
+    return RedirectResponse(request.scope.get("root_path", "") + "/validation", status_code=303)
 
 
 @router.get("/matching/{invoice_id}")
-def matching_invoice_page(request: Request, invoice_id: int):
-    return render_page(request, "matching.html", {"invoice_id": invoice_id})
+def old_matching_invoice_page(request: Request, invoice_id: int):
+    return RedirectResponse(request.scope.get("root_path", "") + "/validation/" + str(invoice_id), status_code=303)

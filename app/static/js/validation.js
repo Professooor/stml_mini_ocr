@@ -202,16 +202,16 @@
     }
 
     async function loadInvoices() {
-        var invoices = await App.apiRequest("/api/matching");
+        var invoices = await App.apiRequest("/api/validation");
         return invoices.map(prepareInvoice);
     }
 
     async function loadInvoice(id) {
-        var invoice = prepareInvoice(await App.apiRequest("/api/matching/" + id));
+        var invoice = prepareInvoice(await App.apiRequest("/api/validation/" + id));
         var lists = await Promise.all([
-            App.apiRequest("/api/matching/batches"),
-            App.apiRequest("/api/matching/suppliers"),
-            App.apiRequest("/api/matching/currencies")
+            App.apiRequest("/api/validation/batches"),
+            App.apiRequest("/api/validation/suppliers"),
+            App.apiRequest("/api/validation/currencies")
         ]);
         findRow(invoice, "batch_name").lov = lists[0];
         findRow(invoice, "supplier").lov = lists[1];
@@ -253,7 +253,7 @@
         if (!supplier || invoiceNum === "") {
             return;
         }
-        var found = await App.apiRequest("/api/matching/posted?vendor_id=" + supplier.vendor_id +
+        var found = await App.apiRequest("/api/validation/posted?vendor_id=" + supplier.vendor_id +
             "&invoice_num=" + encodeURIComponent(invoiceNum));
         // The user may have changed the supplier or number while we waited: then this answer is old
         var sameNum = (findRow(invoice, "invoice").ebs || invoice.sc_invoice_no || "") === invoiceNum;
@@ -284,7 +284,7 @@
         if (!supplier) {
             return;
         }
-        var sites = await App.apiRequest("/api/matching/suppliers/" + supplier.vendor_id + "/sites");
+        var sites = await App.apiRequest("/api/validation/suppliers/" + supplier.vendor_id + "/sites");
         if (supplierRow.ebs === supplier.vendor_name) {
             siteRow.lov = sites;
             showSiteAddress(invoice);
@@ -419,21 +419,21 @@
         invoice.pos = [];
         var ids = chosenSupplierAndSite(invoice);
         if (ids) {
-            invoice.pos = await App.apiRequest("/api/matching/pos?vendor_id=" + ids.vendorId +
+            invoice.pos = await App.apiRequest("/api/validation/pos?vendor_id=" + ids.vendorId +
                 "&vendor_site_id=" + ids.vendorSiteId);
         }
     }
 
     async function loadPoLines(invoice, poHeaderId) {
         if (!invoice.poLinesOfPo[poHeaderId]) {
-            invoice.poLinesOfPo[poHeaderId] = await App.apiRequest("/api/matching/pos/" + poHeaderId + "/lines");
+            invoice.poLinesOfPo[poHeaderId] = await App.apiRequest("/api/validation/pos/" + poHeaderId + "/lines");
         }
         return invoice.poLinesOfPo[poHeaderId];
     }
 
     async function loadGrns(invoice, poHeaderId, poLineId) {
         if (!invoice.grnsOfPoLine[poLineId]) {
-            invoice.grnsOfPoLine[poLineId] = await App.apiRequest("/api/matching/pos/" + poHeaderId +
+            invoice.grnsOfPoLine[poLineId] = await App.apiRequest("/api/validation/pos/" + poHeaderId +
                 "/lines/" + poLineId + "/grns");
         }
         return invoice.grnsOfPoLine[poLineId];
@@ -510,7 +510,7 @@
         if (scanned === "") {
             return false;
         }
-        var found = await App.apiRequest("/api/matching/pos/" + line.ebs_po_header_id +
+        var found = await App.apiRequest("/api/validation/pos/" + line.ebs_po_header_id +
             "/grns?receipt_num=" + encodeURIComponent(scanned));
         if (found.length !== 1) {
             return false;
@@ -834,7 +834,7 @@
     }
 
     function listRow(invoice) {
-        var href = App.url("/matching/" + invoice.sc_id);
+        var href = App.url("/validation/" + invoice.sc_id);
         var row = App.el("tr", "doc-row");
         row.setAttribute("data-href", href);
         row.appendChild(invoiceCell(invoice, href));
@@ -862,7 +862,7 @@
             addListBadge(cell, "needs_review", "Open by " + invoice.locked_by);
         }
         if (isSent(invoice)) {
-            addListBadge(cell, ebsStatus(invoice).badge, "Sent to EBS" + ebsStatus(invoice).text);
+            addListBadge(cell, ebsStatus(invoice).badge, "Posted to EBS" + ebsStatus(invoice).text);
         }
         if (!invoice.locked_by && !isSent(invoice)) {
             cell.appendChild(App.el("span", "text-muted", "Not sent"));
@@ -906,7 +906,7 @@
         renderInvoice();
         if (currentInvoice.autoFilled.length > 0) {
             App.toast({ type: "info", title: "Filled from the scan: " + currentInvoice.autoFilled.join(", "),
-                message: "Check them, then press Save Matching." });
+                message: "Check them, then press Save Validation." });
         }
         connectButtons();
         connectLov();
@@ -940,7 +940,7 @@
         if (!isSent(currentInvoice)) {
             return;
         }
-        meta.textContent += " · Sent to EBS, request " + (currentInvoice.ebs_request_id || "-");
+        meta.textContent += " · Posted to EBS, request " + (currentInvoice.ebs_request_id || "-");
         var status = ebsStatus(currentInvoice);
         if (status.label) {
             var badge = App.createStatusBadge(status.badge, status.label);
@@ -1576,7 +1576,7 @@
 
     function keepLock() {
         var lockTimer = window.setInterval(function () {
-            App.apiRequest("/api/matching/" + currentInvoice.sc_id + "/lock", { method: "POST" })
+            App.apiRequest("/api/validation/" + currentInvoice.sc_id + "/lock", { method: "POST" })
                 .catch(function (error) {
                     if (error.code === "INVOICE_LOCKED") {
                         window.clearInterval(lockTimer);
@@ -1588,7 +1588,7 @@
         }, LOCK_EVERY_MS);
 
         window.addEventListener("pagehide", function () {
-            navigator.sendBeacon(App.url("/api/matching/" + currentInvoice.sc_id + "/unlock"));
+            navigator.sendBeacon(App.url("/api/validation/" + currentInvoice.sc_id + "/unlock"));
         });
     }
 
@@ -1616,7 +1616,7 @@
         try {
             await sendMatching();
             await reloadInvoice();
-            App.toast({ type: "success", title: "Matching saved" });
+            App.toast({ type: "success", title: "Validation saved" });
         } finally {
             showSentState();
         }
@@ -1633,7 +1633,7 @@
         var supplierRow = findRow(currentInvoice, "supplier");
         var siteRow = findRow(currentInvoice, "site");
         var currencyRow = findRow(currentInvoice, "currency");
-        await App.apiRequest("/api/matching/" + currentInvoice.sc_id, {
+        await App.apiRequest("/api/validation/" + currentInvoice.sc_id, {
             method: "PUT",
             headers: { Accept: "application/json", "Content-Type": "application/json" },
             body: JSON.stringify({ batch_name: row.ebs, vendor_name: supplierRow.ebs,
@@ -1674,12 +1674,12 @@
         try {
             await runPostStep("save", 30, sendMatching);
             await runPostStep("send", 65, function () {
-                return App.apiRequest("/api/matching/" + currentInvoice.sc_id + "/transfer", { method: "POST" });
+                return App.apiRequest("/api/validation/" + currentInvoice.sc_id + "/transfer", { method: "POST" });
             });
             await runPostStep("status", 90, reloadInvoice);
             finishPostPopup();
             playSentAnimation();
-            App.toast({ type: "success", title: "Sent to EBS",
+            App.toast({ type: "success", title: "Posted to EBS",
                 message: requestText(currentInvoice) + ebsStatus(currentInvoice).text + "." });
         } catch (error) {
             failPostPopup(error.message);
@@ -1737,7 +1737,7 @@
         setPostStep("done", "done", requestText(currentInvoice) + ebsStatus(currentInvoice).text + ".");
         byId("post-progress-bar").style.width = "100%";
         postDialog().classList.add("is-success");
-        byId("post-title").textContent = "Sent to Oracle EBS";
+        byId("post-title").textContent = "Posted to Oracle EBS";
         byId("post-subtitle").textContent = byId("invoice-title").textContent + " is posted";
         showPostClose("Done");
         window.setTimeout(closePostPopup, 3000);
@@ -1800,7 +1800,7 @@
         return invoice.ebs_transfer_flag === "Y";
     }
 
-    // Read only: sent to EBS, or the same invoice number is already in EBS for this supplier
+    // Read only: posted to EBS, or the same invoice number is already in EBS for this supplier
     function isReadOnly(invoice) {
         return isSent(invoice) || Boolean(invoice.postedInvoiceId);
     }
@@ -1810,7 +1810,7 @@
         var locked = isReadOnly(currentInvoice);
         byId("save-button").disabled = locked;
         byId("transfer-button").disabled = locked;
-        byId("transfer-text").textContent = sent ? "Sent to EBS" : "Post to EBS";
+        byId("transfer-text").textContent = sent ? "Posted to EBS" : "Post to EBS";
         byId("transfer-button").classList.toggle("is-sent", sent);
         if (sent) {
             byId("transfer-button").title = requestText(currentInvoice);

@@ -181,21 +181,35 @@ table {
     text-decoration: none;
 }
 
-.brand__mark {
-    display: grid;
-    place-items: center;
+/* Sapphire logo in the header */
+.brand__logo {
+    display: flex;
+    align-items: center;
     flex: none;
-    width: 36px;
-    height: 36px;
-    border-radius: 10px;
-    background: var(--brand-gradient);
-    color: #FFFFFF;
-    box-shadow: 0 4px 14px -4px rgba(71, 118, 245, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    transition: transform 0.25s var(--ease);
 }
 
-.brand__mark .icon {
-    width: 19px;
-    height: 19px;
+.brand:hover .brand__logo {
+    transform: translateY(-1px);
+}
+
+.brand__logo img {
+    display: block;
+    width: auto;
+    height: 42px;
+}
+
+/* light theme shows the blue logo, dark theme shows the white one */
+.brand__logo-dark {
+    display: none !important;
+}
+
+:root[data-theme="dark"] .brand__logo-light {
+    display: none !important;
+}
+
+:root[data-theme="dark"] .brand__logo-dark {
+    display: block !important;
 }
 
 .brand__text {
@@ -213,15 +227,6 @@ table {
     letter-spacing: -0.01em;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-/* small golden "LTD" next to the company name */
-.brand__ltd {
-    margin-left: 2px;
-    color: #C9A227;
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 2px;
 }
 
 .brand__tagline {
@@ -778,8 +783,8 @@ table {
 
 @media (prefers-reduced-motion: reduce) {
     *,
-            *::before,
-            *::after {
+    *::before,
+    *::after {
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
@@ -872,7 +877,7 @@ table {
     }
 
     .card__header,
-            .card__body {
+    .card__body {
         padding-left: 16px;
         padding-right: 16px;
     }
@@ -1006,8 +1011,8 @@ table {
 
 @media (prefers-reduced-motion: reduce) {
     .button:not(#upload-button):not(#file-clear),
-            .button:not(#upload-button):not(#file-clear)::after,
-            .theme-switch {
+    .button:not(#upload-button):not(#file-clear)::after,
+    .theme-switch {
         transition: none;
     }
 }

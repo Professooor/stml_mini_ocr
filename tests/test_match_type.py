@@ -27,10 +27,10 @@ def test_wrong_match_type_is_refused(monkeypatch):
     assert user["responsibility"]["match_type"] == "P"
 
 
-def test_switch_button_changes_the_type_and_stays_on_matching(client, monkeypatch):
+def test_switch_button_changes_the_type_and_stays_on_validation(client, monkeypatch):
     user = own_user(monkeypatch)
-    response = client.post("/match-type", data={"match_type": "O"}, headers={"referer": "http://x/matching/25"},
+    response = client.post("/match-type", data={"match_type": "O"}, headers={"referer": "http://x/validation/25"},
                            follow_redirects=False)
     assert response.status_code == 303
-    assert response.headers["location"].endswith("/matching")
+    assert response.headers["location"].endswith("/validation")
     assert user["responsibility"]["match_type"] == "O"

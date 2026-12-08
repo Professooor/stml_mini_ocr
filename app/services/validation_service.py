@@ -278,14 +278,21 @@ def list_po_lines(po_header_id):
 GRNS_SQL = """
 SELECT
     RSH.RECEIPT_NUM           AS grn_number,
-    TO_CHAR(MIN (DECODE (RT.TRANSACTION_TYPE, 'RECEIVE', RT.TRANSACTION_DATE)), 'DD-MON-YYYY', 'NLS_DATE_LANGUAGE=ENGLISH') AS grn_date,
-    SUM (NVL (DECODE (RT.TRANSACTION_TYPE, 'RETURN TO VENDOR', RT.QUANTITY * -1, 'RECEIVE', RT.QUANTITY), 0)) AS grn_quantity,
-    SUM (NVL (DECODE (RT.TRANSACTION_TYPE, 'RECEIVE', RT.QUANTITY_BILLED), 0)) AS billed_quantity,
-    SUM (NVL (DECODE (RT.TRANSACTION_TYPE, 'RETURN TO RECEIVING', RT.QUANTITY * -1, 'DELIVER', RT.QUANTITY), 0)) AS delivered_quantity,
+    TO_CHAR(MIN(CASE WHEN RT.TRANSACTION_TYPE = 'RECEIVE' THEN RT.TRANSACTION_DATE END),
+            'DD-MON-YYYY', 'NLS_DATE_LANGUAGE=ENGLISH') AS grn_date,
+    SUM(NVL(CASE RT.TRANSACTION_TYPE
+                WHEN 'RETURN TO VENDOR' THEN RT.QUANTITY * -1
+                WHEN 'RECEIVE'          THEN RT.QUANTITY
+            END, 0))          AS grn_quantity,
+    SUM(NVL(CASE WHEN RT.TRANSACTION_TYPE = 'RECEIVE' THEN RT.QUANTITY_BILLED END, 0)) AS billed_quantity,
+    SUM(NVL(CASE RT.TRANSACTION_TYPE
+                WHEN 'RETURN TO RECEIVING' THEN RT.QUANTITY * -1
+                WHEN 'DELIVER'             THEN RT.QUANTITY
+            END, 0))          AS delivered_quantity,
     RT.UNIT_OF_MEASURE        AS grn_uom,
-    MIN (DECODE (RT.TRANSACTION_TYPE, 'RECEIVE', RT.TRANSACTION_ID)) AS rcv_transaction_id,
+    MIN(CASE WHEN RT.TRANSACTION_TYPE = 'RECEIVE' THEN RT.TRANSACTION_ID END) AS rcv_transaction_id,
     RT.PO_LINE_LOCATION_ID    AS po_line_location_id
-  FROM APPS.RCV_TRANSACTIONS RT,
+  FROM APPS.RCV_TRANSACTIONS     RT,
        APPS.RCV_SHIPMENT_HEADERS RSH
  WHERE RT.PO_HEADER_ID       = :po_header_id
    AND RT.PO_LINE_ID         = :po_line_id
@@ -293,7 +300,7 @@ SELECT
  GROUP BY RSH.RECEIPT_NUM,
           RT.UNIT_OF_MEASURE,
           RT.PO_LINE_LOCATION_ID
-HAVING MIN (DECODE (RT.TRANSACTION_TYPE, 'RECEIVE', RT.TRANSACTION_ID)) IS NOT NULL
+HAVING MIN(CASE WHEN RT.TRANSACTION_TYPE = 'RECEIVE' THEN RT.TRANSACTION_ID END) IS NOT NULL
  ORDER BY RSH.RECEIPT_NUM"""
 
 
@@ -317,7 +324,7 @@ def find_grn(po_header_id, receipt_num):
     return read_rows(FIND_GRN_SQL, {"po_header_id": po_header_id, "receipt_num": receipt_num})
 
 
-# ---------- 4. Save Matching ----------
+# ---------- 4. Save Validation ----------
 
 SAVE_SQL = """
 UPDATE {owner}AP_INV_SCAN_H
@@ -409,7 +416,7 @@ def save_invoice(sc_id, batch_name, vendor_name, site_code, currency_code, lines
 
     current = get_invoice(sc_id)
     if is_transferred(current):
-        raise ServiceError("This invoice was sent to EBS. It cannot be changed any more.", 409, "INVOICE_TRANSFERRED")
+        raise ServiceError("This invoice was posted to EBS. It cannot be changed any more.", 409, "INVOICE_TRANSFERRED")
     invoice_num = typed.get("invoice_num") or current.get("ebs_invoice_num") or current.get("sc_invoice_no")
     refuse_if_posted(supplier["vendor_id"], invoice_num)
     write_rows(rows)
@@ -569,11 +576,11 @@ TRANSFER_PROCEDURE = "APPS.AP_INV_SCAN_POST"
 def transfer_invoice(sc_id):
     invoice = get_invoice(sc_id)
     if is_transferred(invoice):
-        raise ServiceError("This invoice was already sent to EBS.", 409, "INVOICE_TRANSFERRED")
+        raise ServiceError("This invoice was already posted to EBS.", 409, "INVOICE_TRANSFERRED")
     refuse_if_posted(invoice.get("ebs_vendor_id"), invoice.get("ebs_invoice_num") or invoice.get("sc_invoice_no"))
     call_transfer_procedure(sc_id, login_value("user_id"))
     invoice = get_invoice(sc_id)
-    logger.info("Invoice SC_ID %s sent to EBS by user %s, request %s",
+    logger.info("Invoice SC_ID %s posted to EBS by user %s, request %s",
                 sc_id, login_value("user_id"), invoice.get("ebs_request_id"))
     return invoice
 
@@ -628,7 +635,7 @@ def write_rows(rows):
             for sql, values in rows:
                 cursor.execute(sql.format(owner=table_owner()), values)
                 if cursor.rowcount == 0:
-                    raise ServiceError("Not saved: the invoice was not found, or it was just sent to EBS.",
+                    raise ServiceError("Not saved: the invoice was not found, or it was just posted to EBS.",
                                        404, "INVOICE_NOT_FOUND")
             connection.commit()
     except oracledb.Error as error:

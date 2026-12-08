@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 
-{% block title %}Reconcile{% endblock %}
+{% block title %}Validation{% endblock %}
 {% block page_name %}matching{% endblock %}
 
 {% block page_css %}
 <link rel="stylesheet" href="{{ root_path }}/static/css/review.css?v={{ static_version }}">
-<link rel="stylesheet" href="{{ root_path }}/static/css/matching.css?v={{ static_version }}">
+<link rel="stylesheet" href="{{ root_path }}/static/css/validation.css?v={{ static_version }}">
 {% endblock %}
 
 {% block content %}
@@ -56,7 +56,7 @@
     <!-- ========== One invoice ========== -->
     <section id="matching-invoice" hidden>
         <div class="matching-head">
-            <a class="button button--ghost button--icon" href="{{ root_path }}/matching"
+            <a class="button button--ghost button--icon" href="{{ root_path }}/validation"
                aria-label="Back to all invoices" title="All invoices">
                 <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg>
             </a>
@@ -65,7 +65,7 @@
                 <p class="text-muted" id="invoice-meta"></p>
             </div>
             <button type="button" class="button button--sm button--primary" id="save-button">
-                <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>Save Matching
+                <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>Save Validation
             </button>
             <button type="button" class="button button--sm button--success post-button" id="transfer-button">
                 <span class="post-button__icon" aria-hidden="true">
@@ -159,7 +159,7 @@
         <p class="empty-state__title">This invoice is open by another user</p>
         <p class="text-muted" id="matching-locked-text"></p>
         <div class="matching-locked__actions">
-            <a class="button" href="{{ root_path }}/matching">All invoices</a>
+            <a class="button" href="{{ root_path }}/validation">All invoices</a>
             <a class="button button--primary" href="">Try again</a>
         </div>
     </div>
@@ -167,7 +167,7 @@
     <div class="empty-state" id="matching-missing" hidden>
         <span class="empty-state__icon"><svg class="icon" aria-hidden="true"><use href="#i-inbox"></use></svg></span>
         <p class="empty-state__title">Invoice not found</p>
-        <a class="button button--primary" href="{{ root_path }}/matching">All invoices</a>
+        <a class="button button--primary" href="{{ root_path }}/validation">All invoices</a>
     </div>
 </div>
 
@@ -200,7 +200,7 @@
             <li class="timeline__item" data-post-step="send">
                 <span class="timeline__marker" data-icon="upload"></span>
                 <div class="timeline__content">
-                    <p class="timeline__title">Send to Oracle EBS</p>
+                    <p class="timeline__title">Post to Oracle EBS</p>
                     <p class="timeline__text" data-step-text>Invoice goes into the Payables interface.</p>
                 </div>
             </li>
@@ -226,5 +226,5 @@
 {% endblock %}
 
 {% block page_js %}
-<script src="{{ root_path }}/static/js/matching.js?v={{ static_version }}"></script>
+<script src="{{ root_path }}/static/js/validation.js?v={{ static_version }}"></script>
 {% endblock %}

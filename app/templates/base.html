@@ -199,14 +199,16 @@
     <header class="app-header">
         <div class="app-header__inner">
             <a class="brand" href="{{ root_path }}/">
-                <span class="brand__mark" aria-hidden="true">
-                    <svg class="icon">
-                        <use href="#i-scan"></use>
-                    </svg>
+                {# Two logos: the blue one for the light theme, the white one for the dark theme (CSS shows one) #}
+                <span class="brand__logo">
+                    <img class="brand__logo-light" src="{{ root_path }}/static/img/sapphire-logo.png"
+                        alt="Sapphire Textile Mills" width="90" height="42">
+                    <img class="brand__logo-dark" src="{{ root_path }}/static/img/sapphire-logo-white.png"
+                        alt="Sapphire Textile Mills" width="90" height="42">
                 </span>
                 <span class="brand__text">
-                    <span class="brand__name">Sapphire Textile Mills <sup class="brand__ltd">LTD</sup></span>
-                    <span class="brand__tagline">AI Hub &middot; One Hub. Every Document. Zero Paper.</span>
+                    <span class="brand__name">AI Hub</span>
+                    <span class="brand__tagline">One Hub. Every Document. Zero Paper.</span>
                 </span>
             </a>
 
@@ -223,11 +225,11 @@
                     </svg>
                     <span class="app-nav__label">Review Queue</span>
                 </a>
-                <a class="app-nav__link" href="{{ root_path }}/matching" data-nav="matching">
+                <a class="app-nav__link" href="{{ root_path }}/validation" data-nav="matching">
                     <svg class="icon" aria-hidden="true">
-                        <use href="#i-match"></use>
+                        <use href="#i-shield"></use>
                     </svg>
-                    <span class="app-nav__label">Reconcile</span>
+                    <span class="app-nav__label">Validation</span>
                 </a>
             </nav>
 
@@ -238,10 +240,10 @@
             {% if responsibility %}
             <a class="app-user" href="{{ root_path }}/login" title="Change responsibility">
                 <span class="app-user__name">{{ header_user.username }}</span>
-                <span class="app-user__resp"><span class="app-user__resp-name"><span class="app-user__match">{{ 'PO
-                            Matching' if responsibility.match_type == 'P' else 'Others' }} &middot;</span> {{
-                        responsibility.name }} &middot; </span><span class="app-user__org">{{ responsibility.org_code }}
-                        - {{ responsibility.org_name }}</span></span>
+                <span class="app-user__resp"><span class="app-user__resp-name"><span class="app-user__match">
+                    {{- 'PO Matching' if responsibility.match_type == 'P' else 'Others' }} &middot;</span>
+                    {{ responsibility.name }} &middot; </span><span class="app-user__org">
+                    {{- responsibility.org_code }} - {{ responsibility.org_name }}</span></span>
             </a>
             {# Switch button hidden for now: everyone works in PO Matching. Set to true to show it again. #}
             {% set show_match_switch = false %}

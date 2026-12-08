@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import config, current_login
-from app.api import health_api, upload_api, document_api, page_image_api, ocr_api, invoice_data_api, frontend_api, document_delete_api, invoice_posting_api, login_api, matching_api
+from app.api import health_api, upload_api, document_api, page_image_api, ocr_api, invoice_data_api, frontend_api, document_delete_api, invoice_posting_api, login_api, validation_api
 from app.api.document_access import check_document_org
 from app.api.error_handlers import register_error_handlers
 from app.services import storage_service, ocr_processing_service, login_service
@@ -51,7 +51,7 @@ async def require_login(request: Request, call_next):
         if user["responsibility"] is not None or path in ("/responsibility", "/logout"):
             return await call_next(request)
 
-    if path in ("/", "/responsibility", "/logout") or path.startswith("/review") or path.startswith("/matching"):
+    if path in ("/", "/responsibility", "/logout") or path.startswith("/review") or path.startswith("/validation") or path.startswith("/matching"):
         return RedirectResponse(root_path + "/login", status_code=303)
     return JSONResponse({"success": False,
                          "error": {"code": "LOGIN_REQUIRED",
@@ -71,7 +71,7 @@ app.include_router(frontend_api.router)
 app.include_router(document_delete_api.router, dependencies=[Depends(check_document_org)])
 app.include_router(invoice_posting_api.router, dependencies=[Depends(check_document_org)])
 app.include_router(login_api.router)
-app.include_router(matching_api.router)
+app.include_router(validation_api.router)
 
 if __name__ == "__main__":
     uvicorn.run(app, host=config.HOST, port=config.PORT, loop="asyncio:SelectorEventLoop")

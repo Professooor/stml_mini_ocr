@@ -65,9 +65,9 @@ def choose_responsibility(
 
 
 def page_after_switch(request):
-    """Stay on the Matching or Review list. An invoice page goes back to its list: the invoice may be of the other type."""
+    """Stay on the Validation or Review list. An invoice page goes back to its list: the invoice may be of the other type."""
     referer = request.headers.get("referer", "")
-    for path in ("/matching", "/review"):
+    for path in ("/validation", "/review"):
         if path in referer:
             return path
     return "/"
