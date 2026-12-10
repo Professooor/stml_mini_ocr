@@ -743,22 +743,6 @@
     }
 }
 
-@keyframes dz-pulse {
-    0%   { opacity: 0.7; transform: scale(1); }
-    70%  { opacity: 0;   transform: scale(1.6); }
-    100% { opacity: 0;   transform: scale(1.6); }
-}
-
-@keyframes dz-lift {
-    0%, 100% { transform: translateY(1px); }
-    50%      { transform: translateY(-2px); }
-}
-
-@keyframes dz-bounce {
-    from { transform: translateY(0); }
-    to   { transform: translateY(-6px); }
-}
-
 .dropzone__title--drop {
     display: none;
     color: var(--primary);
@@ -876,7 +860,6 @@
     font-size: 9.5px;
 }
 
-/* ---------- Select document ---------- */
 /* ---------- Drop zone ---------- */
 .upload-form > .dropzone .dropzone__label,
 .dropzone__label {

@@ -37,6 +37,15 @@ app = FastAPI(title=config.APP_NAME, lifespan=lifespan)
 register_error_handlers(app)
 
 
+def is_page(path):
+    if path in ("/", "/responsibility", "/logout"):
+        return True
+    for start in ("/review", "/batch", "/validation", "/matching"):
+        if path.startswith(start):
+            return True
+    return False
+
+
 @app.middleware("http")
 async def require_login(request: Request, call_next):
     root_path = request.scope.get("root_path", "")
@@ -51,7 +60,7 @@ async def require_login(request: Request, call_next):
         if user["responsibility"] is not None or path in ("/responsibility", "/logout"):
             return await call_next(request)
 
-    if path in ("/", "/responsibility", "/logout") or path.startswith("/review") or path.startswith("/validation") or path.startswith("/matching"):
+    if is_page(path):
         return RedirectResponse(root_path + "/login", status_code=303)
     return JSONResponse({"success": False,
                          "error": {"code": "LOGIN_REQUIRED",

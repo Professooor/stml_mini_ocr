@@ -38,15 +38,30 @@ def get_document_dir(document_id):
 
 def ensure_storage_dirs():
     config.STORAGE_DIR.mkdir(parents=True, exist_ok=True)
-    (documents_root()).mkdir(parents=True, exist_ok=True)
+    documents_root().mkdir(parents=True, exist_ok=True)
 
 
 def write_json(path, data):
     temp_path = path.with_name(path.name + ".tmp")
     temp_path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    move_file(temp_path, path)
+
+
+def move_file(source, target):
     for attempt in range(10):
         try:
-            temp_path.replace(path)
+            source.replace(target)
+            return
+        except PermissionError:
+            if attempt == 9:
+                raise
+            time.sleep(0.1)
+
+
+def delete_file(path):
+    for attempt in range(10):
+        try:
+            path.unlink(missing_ok=True)
             return
         except PermissionError:
             if attempt == 9:

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}Batch{% endblock %}
+{% block page_name %}review{% endblock %}
+{% block body_class %}has-hero{% endblock %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ root_path }}/static/css/review.css?v={{ static_version }}">
+<link rel="stylesheet" href="{{ root_path }}/static/css/batch.css?v={{ static_version }}">
+{% endblock %}
+
+{% block content %}
+<div id="batch-root" class="batch-page" data-document-id="{{ document_id }}">
+
+    <!-- ========== Batch head ========== -->
+    <div class="batch-head">
+        <a class="button button--ghost button--icon" href="{{ root_path }}/review"
+           aria-label="Back to Review Queue" title="Review Queue">
+            <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg>
+        </a>
+        <span class="file-badge is-pdf" aria-hidden="true">
+            <svg class="icon"><use href="#i-file"></use></svg>
+        </span>
+        <div class="batch-head__text">
+            <h1 class="batch-head__title" id="batch-title"><span class="skeleton skeleton--title"></span></h1>
+            <p class="batch-head__meta text-muted" id="batch-meta"></p>
+        </div>
+        <button type="button" class="button button--sm button--success" id="batch-post-all" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg><span id="batch-post-all-label">Post all to Validation</span>
+        </button>
+    </div>
+
+    <div id="batch-message" class="alert batch-message" role="alert" hidden></div>
+
+    <!-- ========== Search and filter ========== -->
+    <div class="card batch-toolbar" id="batch-toolbar" hidden>
+        <label class="search-field">
+            <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+            <span class="visually-hidden">Search invoices</span>
+            <input class="search-field__input" type="search" id="batch-search"
+                   placeholder="Search supplier, invoice, PO, GRN or description" autocomplete="off">
+        </label>
+        <div class="batch-filters" id="batch-filters" role="group" aria-label="Show invoices by status"></div>
+        <span class="list-toolbar__count text-muted" id="batch-count"></span>
+        <button type="button" class="button button--sm button--ghost" id="batch-toggle-all">
+            <svg class="icon" aria-hidden="true"><use href="#i-list"></use></svg><span id="batch-toggle-all-label">Collapse all</span>
+        </button>
+    </div>
+
+    <!-- ========== Invoice cards ========== -->
+    <div class="batch-cards" id="batch-cards"></div>
+
+    <div class="card empty-state" id="batch-empty" hidden>
+        <span class="empty-state__icon"><svg class="icon" aria-hidden="true"><use href="#i-inbox"></use></svg></span>
+        <p class="empty-state__title" id="batch-empty-title">No invoices</p>
+        <p id="batch-empty-text"></p>
+    </div>
+</div>
+{% endblock %}
+
+{% block page_js %}
+<script src="{{ root_path }}/static/js/batch.js?v={{ static_version }}"></script>
+{% endblock %}

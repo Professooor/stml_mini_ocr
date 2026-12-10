@@ -1,12 +1,15 @@
 import copy
+import logging
 import threading
 from datetime import datetime
 
 from app.errors import ServiceError
 from app.services import document_metadata_service, invoice_extraction_service, ocr_service, storage_service
+from app.services import supplier_labels_service
 
-REQUIRED_FIELDS = ["vendor_name", "invoice_number", "invoice_date", "total_due"]
+REQUIRED_FIELDS = ["vendor_name", "subtotal"]
 
+logger = logging.getLogger(__name__)
 file_lock = threading.Lock()
 
 
@@ -38,8 +41,10 @@ def read_invoices(document_id):
         lines = ocr_service.get_page_result(document_id, page_number)["lines"]
         fields = invoice_extraction_service.extract_fields(lines)
         items = invoice_extraction_service.extract_line_items(lines)
+        supplier_labels_service.apply_supplier_labels(fields, items, lines)
         invoice_extraction_service.move_total_column_to_amount(items, fields)
         invoice_extraction_service.fill_tax_from_header(items, fields)
+        invoice_extraction_service.fill_grn_from_page(items, lines)
         invoice_extraction_service.fill_total_quantity_from_items(fields, items)
         invoices.append({
             "page": page_number,
@@ -96,7 +101,7 @@ def save_invoice(document_id, page_number, values, status, line_items=None):
         data = get_invoice_data(document_id)
         invoice = find_invoice(data, page_number)
         if is_transferred(invoice):
-            raise ServiceError("This invoice is posted to matching and cannot be changed.", 409, "INVOICE_POSTED")
+            raise ServiceError("This invoice is posted to Validation and cannot be changed.", 409, "INVOICE_POSTED")
 
         invoice["values"].update(values)
         for field in list(invoice["values"]):
@@ -115,7 +120,18 @@ def save_invoice(document_id, page_number, values, status, line_items=None):
 
         invoice["status"] = status
         storage_service.write_json(file_path(document_id), data)
-        return invoice
+
+    if status == "saved":
+        learn_supplier_labels(document_id, page_number, invoice)
+    return invoice
+
+
+def learn_supplier_labels(document_id, page_number, invoice):
+    try:
+        lines = ocr_service.get_page_result(document_id, page_number)["lines"]
+        supplier_labels_service.learn_from_invoice(invoice, lines)
+    except Exception:
+        logger.exception("Could not learn supplier labels from document %s page %s", document_id, page_number)
 
 
 def line_text(value):
@@ -134,7 +150,7 @@ def check_required_fields(values):
                            {"missing": missing})
 
 
-# ---------- Step 4: POST - remember what "Post to matching" did ----------
+# ---------- Step 4: POST - remember what "Post to Validation" did ----------
 
 
 def mark_as_posted(document_id, page_number, invoice_id):
@@ -165,3 +181,22 @@ def save_post_error(document_id, page_number, message):
 
 def has_posted_invoice(document_id):
     return len(posted_invoices(document_id)) > 0
+
+
+# ---------- Step 6: DELETE PAGE - drop its invoice, the invoices after it move up by one page ----------
+
+
+def remove_page(document_id, page_number):
+    if not file_path(document_id).exists():
+        return
+    with file_lock:
+        data = storage_service.read_json(file_path(document_id))
+        invoices = []
+        for invoice in data["invoices"]:
+            if invoice["page"] == page_number:
+                continue
+            if invoice["page"] > page_number:
+                invoice["page"] -= 1
+            invoices.append(invoice)
+        data["invoices"] = invoices
+        storage_service.write_json(file_path(document_id), data)

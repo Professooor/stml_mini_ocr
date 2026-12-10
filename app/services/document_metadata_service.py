@@ -42,6 +42,12 @@ def read_my_metadata(document_id):
     return data
 
 
+def check_ocr_not_running(metadata):
+    if metadata.get("ocr_status") in ("queued", "running"):
+        raise ServiceError("OCR is still running for this document. Try again when it has finished.",
+                           409, "OCR_IN_PROGRESS")
+
+
 def update_metadata(document_id, updates):
     with _metadata_lock:
         data = read_metadata(document_id)
@@ -59,6 +65,7 @@ def review_summary(document_dir):
     posted = sum(1 for item in invoices if item.get("status") == "posted")
     saved = sum(1 for item in invoices if item.get("status") == "saved") + posted
     draft = sum(1 for item in invoices if item.get("status") == "draft")
+    ok = sum(1 for item in invoices if item.get("status") != "posted" and is_complete(item))
     if invoices and saved == len(invoices):
         status = "saved"
     elif saved or draft:
@@ -67,10 +74,34 @@ def review_summary(document_dir):
         status = "needs_review"
     first_values = invoices[0].get("values", {}) if invoices else {}
     return {"status": status, "invoice_count": len(invoices), "saved_count": saved, "draft_count": draft,
-            "posted_count": posted,
+            "posted_count": posted, "ok_count": ok,
             "vendor_name": first_values.get("vendor_name", ""),
-            "invoice_number": first_values.get("invoice_number", ""),
             "total_due": first_values.get("total_due", "")}
+
+
+# ---------- OK invoice: every field of the batch card is filled ----------
+
+OK_HEADER_FIELDS = ["vendor_name", "supplier_ntn", "po_number", "subtotal"]
+OK_LINE_FIELDS = ["grn_number", "description", "quantity", "rate", "amount"]
+
+
+def is_complete(invoice):
+    values = invoice.get("values", {})
+    for field in OK_HEADER_FIELDS:
+        if is_empty(values.get(field)):
+            return False
+    lines = invoice.get("line_items", [])
+    if len(lines) == 0:
+        return False
+    for line in lines:
+        for field in OK_LINE_FIELDS:
+            if is_empty(line.get(field)):
+                return False
+    return True
+
+
+def is_empty(value):
+    return str(value or "").strip() == ""
 
 
 def is_fully_posted(review):
@@ -81,16 +112,24 @@ def is_fully_posted(review):
 
 def list_documents():
     my_org_id = login_value("org_id")
-    documents = []
+    my_documents = []
     for document_dir in storage_service.documents_root().iterdir():
         path = document_dir / "document.json"
         if not path.exists():
             continue
-        review = review_summary(document_dir)
-        if is_fully_posted(review):
-            continue
         data = storage_service.read_json(path)
         if data.get("org_id") != my_org_id:
+            continue
+        my_documents.append(data)
+    my_documents.sort(key=lambda item: item["creation_date"])
+
+    first_uploads = {}
+    documents = []
+    for data in my_documents:
+        document_dir = storage_service.get_document_dir(data["document_id"])
+        first_upload_date = find_first_upload(data, first_uploads)
+        review = review_summary(document_dir)
+        if is_fully_posted(review):
             continue
         documents.append({
             "document_id": data["document_id"],
@@ -100,6 +139,22 @@ def list_documents():
             "dpi": data.get("dpi"),
             "ocr_status": data.get("ocr_status"),
             "review": review,
+            "first_upload_date": first_upload_date,
         })
     documents.sort(key=lambda item: item["creation_date"], reverse=True)
     return documents
+
+
+# ---------- Duplicate check: a file with the same name uploaded more than once ----------
+
+
+def find_first_upload(data, first_uploads):
+    name = simple_file_name(data["original_filename"])
+    if name in first_uploads:
+        return first_uploads[name]
+    first_uploads[name] = data["creation_date"]
+    return None
+
+
+def simple_file_name(name):
+    return " ".join(str(name or "").lower().split())

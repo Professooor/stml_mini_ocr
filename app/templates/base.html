@@ -199,7 +199,6 @@
     <header class="app-header">
         <div class="app-header__inner">
             <a class="brand" href="{{ root_path }}/">
-                {# Two logos: the blue one for the light theme, the white one for the dark theme (CSS shows one) #}
                 <span class="brand__logo">
                     <img class="brand__logo-light" src="{{ root_path }}/static/img/sapphire-logo.png"
                         alt="Sapphire Textile Mills" width="90" height="42">
@@ -233,7 +232,6 @@
                 </a>
             </nav>
 
-            {# The login page does not set request.state.user, but it passes "user" itself #}
             {% set header_user = request.state.user or user %}
             {% if header_user %}
             {% set responsibility = header_user.responsibility %}

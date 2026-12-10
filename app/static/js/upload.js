@@ -344,7 +344,11 @@
         });
         summary.querySelector('[data-field="original_filename"]').title = details.original_filename;
         summary.hidden = false;
-        reviewLink.href = App.url("/review/" + encodeURIComponent(details.document_id));
+        reviewLink.href = batchUrl(details.document_id);
+    }
+
+    function batchUrl(documentId) {
+        return App.url("/batch/" + encodeURIComponent(documentId));
     }
 
     function updateElapsed() {
@@ -436,6 +440,9 @@
                 title: "Document processed",
                 message: ocr.total + " page(s) · " + App.formatSeconds((Date.now() - state.startedAt) / 1000)
             });
+            window.setTimeout(function () {
+                window.location.href = batchUrl(state.documentId);
+            }, 1200);
         } else {
             var message = "OCR failed. Check the server log.";
             setStep("ocr", "failed", message);

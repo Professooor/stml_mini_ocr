@@ -171,22 +171,6 @@
     border-color: var(--danger);
 }
 
-.check-table .ebs-chosen {
-    border-color: var(--warning-border);
-    border-left: 3px solid var(--warning);
-    background: var(--warning-soft);
-    color: var(--warning);
-    font-weight: 600;
-}
-
-.check-table .ebs-chosen .icon {
-    color: var(--warning);
-}
-
-.check-table .lov-field.ebs-chosen:hover:not(:disabled) {
-    border-color: var(--warning);
-}
-
 .check-table__shown {
     white-space: normal;
     overflow-wrap: anywhere;
@@ -388,7 +372,6 @@
 }
 
 /* ---------- Lines ---------- */
-/* width: auto = every column is only as wide as its heading or value (not stretched to the page) */
 .check-table--lines {
     width: auto;
 }
@@ -428,7 +411,6 @@
     font-size: 12px;
 }
 
-/* Matching list: fixed column widths so Invoice, Supplier, PO and Total line up with their headings */
 #matching-table {
     table-layout: fixed;
 }
@@ -485,11 +467,7 @@
     font-size: 13px;
 }
 
-/* ---------- Post to EBS button animation ----------
-   idle: arrow nudges and a light sweep on hover
-   is-sending: spinner, running line at the bottom, slow sweep
-   is-done: check pops in and a green ring spreads out
-   is-sent: check stays, button stays clear (not faded) */
+/* ---------- Post to EBS button animation ---------- */
 .post-button {
     position: relative;
     overflow: hidden;
@@ -505,7 +483,6 @@
     transform: translateY(0) scale(0.97);
 }
 
-/* the arrow, check and spinner sit on top of each other; only one shows */
 .post-button__icon {
     display: inline-grid;
     place-items: center;
@@ -529,13 +506,11 @@
     animation: spin 0.7s linear infinite;
 }
 
-/* hover sweep, border beam and glow line come from the shared button animation in base.css */
 .post-button:hover:not(:disabled) .post-button__arrow {
     animation: post-nudge 0.9s var(--ease) infinite;
 }
 
-/* ---- Sending ---- */
-/* same selector pattern as base.css so it wins over the faded disabled look */
+/* ---------- Sending ---------- */
 #transfer-button.is-sending:not(#upload-button):not(#file-clear) {
     opacity: 1;
     filter: none;
@@ -550,13 +525,11 @@
     display: block;
 }
 
-/* while sending, the colour beam keeps running fast around the border */
 .post-button.is-sending::before {
     opacity: 1;
     animation: nav-beam 1.2s linear infinite;
 }
 
-/* while sending, ::after becomes a small line running along the bottom */
 .post-button.is-sending::after {
     content: "";
     position: absolute;
@@ -572,7 +545,7 @@
     animation: post-run 1.1s ease-in-out infinite;
 }
 
-/* ---- Done / Sent ---- */
+/* ---------- Done / Sent ---------- */
 #transfer-button.is-sent:not(#upload-button):not(#file-clear) {
     opacity: 1;
     filter: none;
@@ -629,10 +602,7 @@
     }
 }
 
-/* ---------- Post to EBS popup ----------
-   is-working: ring spins around the send icon
-   is-success: ring turns green, check pops, a green wave spreads out
-   is-failed:  ring turns red with an x */
+/* ---------- Post to EBS popup ---------- */
 .post-overlay {
     position: fixed;
     inset: 0;
@@ -662,7 +632,6 @@
     text-align: center;
 }
 
-/* round badge on top: spinner ring + icon in the middle */
 .post-dialog__ring {
     position: relative;
     display: grid;
@@ -761,7 +730,6 @@
     background: var(--danger);
 }
 
-/* each step slides in one after the other when the popup opens */
 .post-dialog__steps .timeline__item {
     padding-bottom: 14px;
     animation: post-step-in 0.35s var(--ease) both;

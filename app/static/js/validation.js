@@ -5,7 +5,6 @@
 
     var root = document.getElementById("matching-root");
     var invoiceId = root.getAttribute("data-invoice-id");
-    // "P" = PO Matching, "O" = Others (no PO, PO line or GRN on the page)
     var IS_PO_MATCHING = root.getAttribute("data-match-type") !== "O";
     var currentInvoice = null;
     var allInvoices = [];
@@ -240,7 +239,6 @@
         return invoice;
     }
 
-    // Is this supplier's invoice number already in EBS? If yes, invoice.postedInvoiceId is its INVOICE_ID
     async function checkPosted(invoice) {
         invoice.postedInvoiceId = null;
         invoice.postedScId = null;
@@ -255,7 +253,6 @@
         }
         var found = await App.apiRequest("/api/validation/posted?vendor_id=" + supplier.vendor_id +
             "&invoice_num=" + encodeURIComponent(invoiceNum));
-        // The user may have changed the supplier or number while we waited: then this answer is old
         var sameNum = (findRow(invoice, "invoice").ebs || invoice.sc_invoice_no || "") === invoiceNum;
         if (supplierRow.ebs === supplier.vendor_name && sameNum) {
             invoice.postedInvoiceId = found.invoice_id;
@@ -982,7 +979,6 @@
         field.addEventListener("click", function () {
             openLov(row, "");
         });
-        // Ctrl+C on a list field copies its value (the text of a button cannot be selected with the mouse)
         field.addEventListener("copy", function (event) {
             if (row.ebs) {
                 event.clipboardData.setData("text/plain", row.ebs);
@@ -1001,7 +997,6 @@
 
     var MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 
-    // '19-JUN-2026' -> '2026-06-19' (the calendar box wants this form). Wrong or empty -> ''
     function toCalendarDate(text) {
         var parts = String(text || "").trim().toUpperCase().split("-");
         var month = MONTHS.indexOf(parts[1]) + 1;
@@ -1011,7 +1006,6 @@
         return parts[2] + "-" + (month < 10 ? "0" : "") + month + "-" + parts[0];
     }
 
-    // '2026-06-19' -> '19-JUN-2026' (the form we save and compare). Empty -> ''
     function fromCalendarDate(text) {
         var parts = String(text || "").split("-");
         if (parts.length !== 3) {
@@ -1020,18 +1014,15 @@
         return parts[2] + "-" + MONTHS[Number(parts[1]) - 1] + "-" + parts[0];
     }
 
-    // A field that is not from a list: the user can type it by hand
     function typedCell(row, tr) {
         var cell = App.el("td");
         var input = App.el("input", "form-input check-table__input check-table__shown");
         var isDate = row.key === "invoice_date";
         input.type = isDate ? "date" : "text";
         input.value = isDate ? toCalendarDate(row.ebs) : row.ebs;
-        // The Invoice Number box stays open on a duplicate, so the user can change the number
         input.disabled = row.key === "invoice" ? isSent(currentInvoice) : isReadOnly(currentInvoice);
         input.setAttribute("aria-label", "Oracle EBS " + row.label);
         if (row.key === "invoice") {
-            // Ask EBS once the user leaves the box, not on every key
             input.addEventListener("change", function () {
                 recheckPosted(currentInvoice);
             });
@@ -1333,7 +1324,6 @@
         byId("lov-find").focus();
     }
 
-    // A list of one invoice line shows the scanned quantity of that line, so the user can pick the right one
     function showLovHint(row) {
         var hint = byId("lov-hint");
         hint.hidden = !row.line;
@@ -1603,7 +1593,6 @@
         });
         byId("post-close").addEventListener("click", closePostPopup);
         document.addEventListener("keydown", function (event) {
-            // Esc closes the popup only after posting has finished
             if (event.key === "Escape" && !byId("post-close").hidden) {
                 closePostPopup();
             }
@@ -1690,7 +1679,6 @@
         }
     }
 
-    // Green ring + check pop for a moment after a successful post
     function playSentAnimation() {
         var button = byId("transfer-button");
         button.classList.add("is-done");
@@ -1699,7 +1687,7 @@
         }, 1200);
     }
 
-    /* ---- 11a. Send: popup with steps (like the Import page) ---- */
+    /* ---- 11b. Send: popup with steps ---- */
 
     var POST_STEPS = ["save", "send", "status", "done"];
     var currentPostStep = null;
@@ -1721,14 +1709,12 @@
         byId("post-overlay").hidden = false;
     }
 
-    // One step: spinner while it works, then a check and the bar moves on
     async function runPostStep(name, percent, work) {
         currentPostStep = name;
         setPostStep(name, "active");
         await work();
         setPostStep(name, "done");
         byId("post-progress-bar").style.width = percent + "%";
-        // short pause so the user can see each step finish
         await wait(350);
     }
 
@@ -1763,7 +1749,6 @@
         byId("post-overlay").hidden = true;
     }
 
-    // Same look as setStep on the Import page: spinner, check, x or the step's own icon
     function setPostStep(name, stepState, text) {
         var step = byId("post-overlay").querySelector('[data-post-step="' + name + '"]');
         var marker = step.querySelector(".timeline__marker");
@@ -1794,13 +1779,12 @@
         });
     }
 
-    /* ---- 11b. Read only ---- */
+    /* ---- 11c. Read only ---- */
 
     function isSent(invoice) {
         return invoice.ebs_transfer_flag === "Y";
     }
 
-    // Read only: posted to EBS, or the same invoice number is already in EBS for this supplier
     function isReadOnly(invoice) {
         return isSent(invoice) || Boolean(invoice.postedInvoiceId);
     }
@@ -1825,7 +1809,7 @@
         return "Payables import request " + (invoice.ebs_request_id || "-");
     }
 
-    /* ---- 11c. Status ---- */
+    /* ---- 11d. Status ---- */
 
     var EBS_STATUSES = {
         SUCCESS: { badge: "saved", label: "Success" },

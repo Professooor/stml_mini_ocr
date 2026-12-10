@@ -1,16 +1,11 @@
 from fastapi import APIRouter, Form, Request
-from fastapi.responses import RedirectResponse
 
 from app import config
-from app.api.frontend_api import render_page
+from app.api.frontend_api import redirect, render_page
 from app.errors import ServiceError
 from app.services import login_service
 
 router = APIRouter(include_in_schema=False)
-
-
-def redirect(request, path):
-    return RedirectResponse(request.scope.get("root_path", "") + path, status_code=303)
 
 
 def show_login_page(request, user=None, error=""):
@@ -65,8 +60,9 @@ def choose_responsibility(
 
 
 def page_after_switch(request):
-    """Stay on the Validation or Review list. An invoice page goes back to its list: the invoice may be of the other type."""
     referer = request.headers.get("referer", "")
+    if "/batch/" in referer:
+        return "/review"
     for path in ("/validation", "/review"):
         if path in referer:
             return path

@@ -19,11 +19,9 @@ def convert_to_images(document_id, dpi):
     if metadata.get("page_count") and (is_picture or metadata.get("dpi") == dpi):
         return metadata
 
-    if metadata.get("ocr_status") in ("queued", "running"):
-        raise ServiceError("OCR is still running for this document. Try again when it has finished.",
-                           409, "OCR_IN_PROGRESS")
+    document_metadata_service.check_ocr_not_running(metadata)
     if invoice_data_service.has_posted_invoice(document_id):
-        raise ServiceError("Some invoices of this document are posted to matching, so it cannot be converted again.",
+        raise ServiceError("Some invoices of this document are posted to Validation, so it cannot be converted again.",
                            409, "INVOICE_POSTED")
 
     document_dir = storage_service.get_document_dir(document_id)
@@ -31,7 +29,7 @@ def convert_to_images(document_id, dpi):
     pages_dir = document_dir / "pages"
 
     document_metadata_service.update_metadata(
-         document_id, {"status": "converting", "page_count": 0, "dpi": None, "ocr_status": None}
+        document_id, {"status": "converting", "page_count": 0, "dpi": None, "ocr_status": None}
     )
 
     if pages_dir.exists():
@@ -61,7 +59,7 @@ def convert_to_images(document_id, dpi):
 
     return document_metadata_service.update_metadata(
         document_id,
-         {"status": "converted", "page_count": page_count, "dpi": dpi},
+        {"status": "converted", "page_count": page_count, "dpi": dpi},
     )
 
 

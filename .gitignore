@@ -13,6 +13,7 @@ __pycache__/
 *.pyc
 .pytest_cache/
 models/paddlex_cache/
+.vscode/
 
 # Claude Code files: they stay on this computer, never pushed to git
 CLAUDE.md

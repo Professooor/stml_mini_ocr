@@ -215,8 +215,6 @@ SELECT
 
 
 def find_posted_invoice(vendor_id, invoice_num):
-    """(10, '329') -> {'invoice_id': 123456, 'sc_id': '20'} (sc_id = the scan that posted it, may be None).
-    Not in EBS -> {'invoice_id': None, 'sc_id': None}"""
     values = {"invoice_num": invoice_num, "vendor_id": vendor_id, "org_id": login_value("org_id")}
     rows = read_rows(FIND_POSTED_SQL, values)
     if len(rows) == 0:
@@ -225,7 +223,6 @@ def find_posted_invoice(vendor_id, invoice_num):
 
 
 def refuse_if_posted(vendor_id, invoice_num):
-    """The server side of the red 'Duplicate invoice': Save and Post are refused, not only greyed out."""
     if vendor_id is None or not invoice_num:
         return
     found = find_posted_invoice(vendor_id, invoice_num)
@@ -380,7 +377,6 @@ UPDATE {owner}AP_INV_SCAN_L
 
 
 def save_invoice(sc_id, batch_name, vendor_name, site_code, currency_code, lines=None, typed=None):
-    # typed = what the user wrote by hand in the EBS column: ntn, strn, invoice_num, invoice_date, fbr_invoice_no
     typed = typed or {}
     supplier = find_supplier(vendor_name)
     site = find_site(supplier["vendor_id"], site_code)
@@ -457,7 +453,6 @@ def find_batch_id(batch_name):
 
 
 def check_invoice_date(text):
-    """'19-jun-2026' -> '19-JUN-2026'. Empty -> None (the scanned date is kept)."""
     text = (text or "").strip()
     if text == "":
         return None
@@ -521,7 +516,7 @@ def check_line(sc_id, line, pos, po_lines_of_po, grns_of_po_line):
         return values
     if po_line_id not in grns_of_po_line:
         grns_of_po_line[po_line_id] = list_grns(po_header_id, po_line_id)
-    grn = find_grn(grns_of_po_line[po_line_id], rcv_transaction_id)
+    grn = find_chosen_grn(grns_of_po_line[po_line_id], rcv_transaction_id)
     values["grn_number"] = grn["grn_number"]
     values["grn_quantity"] = grn["grn_quantity"]
     values["delivered_quantity"] = grn["delivered_quantity"]
@@ -561,7 +556,7 @@ def find_po_line(po_lines, po_line_id):
     raise ServiceError("Select a PO line from the list of the chosen PO.", 422, "PO_LINE_NOT_FOUND")
 
 
-def find_grn(grns, rcv_transaction_id):
+def find_chosen_grn(grns, rcv_transaction_id):
     for grn in grns:
         if grn["rcv_transaction_id"] == rcv_transaction_id:
             return grn

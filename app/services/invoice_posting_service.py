@@ -153,6 +153,18 @@ def post_one_invoice(document_id, page_number):
     return invoice_data_service.mark_as_posted(document_id, page_number, invoice_id)
 
 
+# ---------- Batch page: post an OK invoice (every card field is filled) ----------
+
+
+def post_ok_invoice(document_id, page_number):
+    invoice = invoice_data_service.get_invoice(document_id, page_number)
+    if not document_metadata_service.is_complete(invoice):
+        raise ServiceError("Fill in every field of this invoice before posting.", 400, "INVOICE_NOT_OK")
+    if invoice["status"] != "saved":
+        invoice_data_service.save_invoice(document_id, page_number, {}, "saved")
+    return post_invoice(document_id, page_number)
+
+
 # ---------- Step 1: may this invoice be posted? ----------
 
 

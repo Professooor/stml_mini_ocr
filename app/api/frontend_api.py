@@ -27,6 +27,10 @@ def static_version():
     return str(newest)
 
 
+def redirect(request, path):
+    return RedirectResponse(request.scope.get("root_path", "") + path, status_code=303)
+
+
 def render_page(request, template_name, context=None):
     page_context = {
         "app_name": config.APP_NAME,
@@ -60,6 +64,11 @@ def review_document_page(request: Request, document_id: str):
     return render_page(request, "review.html", {"document_id": document_id})
 
 
+@router.get("/batch/{document_id}")
+def batch_page(request: Request, document_id: str):
+    return render_page(request, "batch.html", {"document_id": document_id})
+
+
 @router.get("/validation")
 def validation_list_page(request: Request):
     return render_page(request, "validation.html", {"invoice_id": ""})
@@ -72,9 +81,14 @@ def validation_invoice_page(request: Request, invoice_id: int):
 
 @router.get("/matching")
 def old_matching_list_page(request: Request):
-    return RedirectResponse(request.scope.get("root_path", "") + "/validation", status_code=303)
+    return redirect(request, "/validation")
 
 
 @router.get("/matching/{invoice_id}")
 def old_matching_invoice_page(request: Request, invoice_id: int):
-    return RedirectResponse(request.scope.get("root_path", "") + "/validation/" + str(invoice_id), status_code=303)
+    return redirect(request, "/validation/" + str(invoice_id))
+
+
+@router.get("/review/{document_id}/invoices")
+def old_batch_page(request: Request, document_id: str):
+    return redirect(request, "/batch/" + document_id)

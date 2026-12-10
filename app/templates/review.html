@@ -52,7 +52,7 @@
                     <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
                     <span class="visually-hidden">Search documents</span>
                     <input class="search-field__input" type="search" id="document-search"
-                           placeholder="Search by file name or document ID" autocomplete="off">
+                           placeholder="Search by file name" autocomplete="off">
                 </label>
                 <span class="list-toolbar__count text-muted" id="document-count"></span>
             </div>
@@ -64,13 +64,11 @@
                     <thead>
                         <tr>
                             <th scope="col">Document</th>
-                            <th scope="col">Supplier</th>
-                            <th scope="col">Invoice No</th>
-                            <th scope="col" class="doc-table__num">Total</th>
-                            <th scope="col">Uploaded</th>
-                            <th scope="col" class="doc-table__num">Pages</th>
-                            <th scope="col">OCR</th>
-                            <th scope="col">Review</th>
+                            <th scope="col">Invoices</th>
+                            <th scope="col">Uploaded On</th>
+                            <th scope="col">Resolution</th>
+                            <th scope="col">OCR Status</th>
+                            <th scope="col">Review Progress</th>
                             <th scope="col"><span class="visually-hidden">Delete and open</span></th>
                         </tr>
                     </thead>
@@ -95,8 +93,8 @@
 
             <section class="viewer-pane" aria-label="Invoice pages">
                 <div class="viewer-pane__toolbar">
-                    <a class="button button--ghost button--icon" href="{{ root_path }}/review"
-                       aria-label="Back to all documents" title="All documents">
+                    <a class="button button--ghost button--icon" href="{{ root_path }}/batch/{{ document_id }}"
+                       aria-label="Back to batch" title="Back to batch">
                         <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg>
                     </a>
                     <div class="viewer-pane__title">
@@ -168,8 +166,12 @@
                         <span id="invoice-status"></span>
                     </div>
                     <div class="form-pane__actions">
-                        <a class="button button--ghost button--icon" id="close-review" href="{{ root_path }}/review"
-                           aria-label="Close and go back to all documents" title="Close">
+                        <button type="button" class="button button--ghost button--sm" id="delete-page-button" hidden
+                                title="Delete this page from the document">
+                            <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>Delete page
+                        </button>
+                        <a class="button button--ghost button--icon" id="close-review" href="{{ root_path }}/batch/{{ document_id }}"
+                           aria-label="Close and go back to batch" title="Close">
                             <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
                         </a>
                     </div>
@@ -186,6 +188,7 @@
                             <svg class="icon" aria-hidden="true"><use href="#i-scan"></use></svg>OCR text
                         </button>
                     </div>
+                    <div class="missing-bar" id="missing-bar" hidden></div>
                     <button type="button" class="button button--ghost button--sm" id="reextract-button" hidden
                             title="Discard the current values and read them from the invoice again">
                         <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>Re-read invoice
@@ -221,18 +224,18 @@
 
                             <h3 class="form-section">Invoice</h3>
                             <div class="form-grid">
-                                {{ field("invoice_number", "Invoice Number", "code", True) }}
-                                {{ field("invoice_date", "Invoice Date", "date", True) }}
-                                {{ field("fbr_invoice_number", "FBR Invoice Number", "code") }}
+                                {{ field("invoice_number", "Invoice Number", "code") }}
+                                {{ field("invoice_date", "Invoice Date", "date") }}
                                 {{ field("po_number", "PO Number", "code") }}
+                                {{ field("grn_number", "GRN Number", "code") }}
+                                {{ field("fbr_invoice_number", "FBR Invoice Number", "code") }}
                                 {{ field("currency", "Currency", "code") }}
+                                {{ money_field("subtotal", "Value excl. Tax", True) }}
                             </div>
 
-                            <h3 class="form-section">Amounts</h3>
-                            <div class="form-grid form-grid--three">
-                                {{ money_field("subtotal", "Value excl. Tax") }}
+                            <div class="form-grid form-grid--three" hidden>
                                 {{ money_field("tax", "Sales Tax") }}
-                                {{ money_field("total_due", "Total incl. Tax", True) }}
+                                {{ money_field("total_due", "Total incl. Tax") }}
                                 {{ field("sales_tax_rate", "Sales Tax %", "percent") }}
                                 {{ money_field("discount", "Discount") }}
                                 {{ money_field("further_tax", "Further Tax") }}
@@ -269,15 +272,16 @@
                                     <tbody id="line-body"></tbody>
                                 </table>
                                 <p class="line-items__empty text-muted" id="line-empty" hidden>
-                                    No line items were found on this page. Add them with "Line item".
+                                    No line items were found on this page. Add them with "Add line".
                                 </p>
                             </div>
+                            <div class="line-summary" id="line-summary" hidden></div>
                             <div class="line-items__actions">
                                 <button type="button" class="button button--ghost button--sm" id="add-line">
-                                    <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>Line item
+                                    <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>Add line
                                 </button>
                                 <button type="button" class="button button--ghost button--sm" id="delete-lines" disabled>
-                                    <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>Line item
+                                    <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg><span id="delete-lines-text">Delete</span>
                                 </button>
                                 <div class="column-menu">
                                     <button type="button" class="button button--sm" id="edit-columns"
@@ -291,19 +295,12 @@
                                         <label class="check"><input type="checkbox" data-column-toggle="quantity" checked><span>Quantity</span></label>
                                         <label class="check"><input type="checkbox" data-column-toggle="rate" checked><span>Rate</span></label>
                                         <label class="check"><input type="checkbox" checked disabled><span>Value excl. Tax</span></label>
-                                        <label class="check"><input type="checkbox" data-column-toggle="tax_rate" checked><span>Tax %</span></label>
-                                        <label class="check"><input type="checkbox" data-column-toggle="sales_tax" checked><span>Sales Tax</span></label>
-                                        <label class="check"><input type="checkbox" data-column-toggle="amount_incl_tax" checked><span>Value incl. Tax</span></label>
+                                        <label class="check" hidden><input type="checkbox" data-column-toggle="tax_rate" checked><span>Tax %</span></label>
+                                        <label class="check" hidden><input type="checkbox" data-column-toggle="sales_tax" checked><span>Sales Tax</span></label>
+                                        <label class="check" hidden><input type="checkbox" data-column-toggle="amount_incl_tax" checked><span>Value incl. Tax</span></label>
                                     </div>
                                 </div>
                             </div>
-                        </section>
-
-                        <section class="card review-totals-card">
-                            <div class="card__header">
-                                <h2 class="card__title"><svg class="icon" aria-hidden="true"><use href="#i-layers"></use></svg>Totals</h2>
-                            </div>
-                            <div class="review-totals" id="review-totals"></div>
                         </section>
                     </div>
 

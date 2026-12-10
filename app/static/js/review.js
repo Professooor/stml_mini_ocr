@@ -24,14 +24,15 @@
         supplier_ntn: { kind: "code", label: "Supplier NTN" },
         supplier_strn: { kind: "code", label: "Supplier STRN" },
         supplier_address: { kind: "text", label: "Supplier Address" },
-        invoice_number: { kind: "code", label: "Invoice Number", required: true },
-        invoice_date: { kind: "date", label: "Invoice Date", required: true },
+        invoice_number: { kind: "code", label: "Invoice Number" },
+        invoice_date: { kind: "date", label: "Invoice Date" },
         fbr_invoice_number: { kind: "code", label: "FBR Invoice Number" },
         po_number: { kind: "code", label: "PO Number" },
+        grn_number: { kind: "code", label: "GRN Number" },
         currency: { kind: "code", label: "Currency" },
-        subtotal: { kind: "amount", label: "Value excl. Tax" },
+        subtotal: { kind: "amount", label: "Value excl. Tax", required: true },
         tax: { kind: "amount", label: "Sales Tax" },
-        total_due: { kind: "amount", label: "Total incl. Tax", required: true },
+        total_due: { kind: "amount", label: "Total incl. Tax" },
         sales_tax_rate: { kind: "percent", label: "Sales Tax %" },
         discount: { kind: "amount", label: "Discount" },
         further_tax: { kind: "amount", label: "Further Tax" },
@@ -53,6 +54,20 @@
         amount_incl_tax: { label: "Value incl. Tax", kind: "amount", number: true, money: true, toggle: true }
     };
     var COLUMN_KEYS = Object.keys(COLUMNS);
+    var HEADER_TO_LINES = ["po_number", "grn_number"];
+    var OK_HEADER_FIELDS = [
+        ["vendor_name", "Supplier"],
+        ["supplier_ntn", "NTN"],
+        ["po_number", "PO No"],
+        ["subtotal", "Value excl. Tax"]
+    ];
+    var OK_LINE_FIELDS = [
+        ["grn_number", "GRN No"],
+        ["description", "Description"],
+        ["quantity", "Qty"],
+        ["rate", "Rate"],
+        ["amount", "Value excl. Tax"]
+    ];
 
     function byId(id) {
         return document.getElementById(id);
@@ -110,6 +125,7 @@
     var runOcrButton = byId("run-ocr-button");
     var runOcrLabel = byId("run-ocr-label");
     var invoiceBar = byId("invoice-bar");
+    var deletePageButton = byId("delete-page-button");
     var invoiceBarTitle = byId("invoice-bar-title");
     var invoiceBarPages = byId("invoice-bar-pages");
     var invoiceForm = byId("invoice-form");
@@ -455,11 +471,38 @@
 
     /* ---------------- 4. Document list ---------------- */
 
+    function createProgress(review) {
+        var total = review.invoice_count;
+        var posted = review.posted_count || 0;
+        var ok = review.ok_count || 0;
+        var left = total - posted - ok;
+
+        var box = App.el("div", "doc-progress");
+        box.title = posted + " posted to Validation, " + ok + " OK (ready to post), " + left + " need review";
+
+        var top = App.el("div", "doc-progress__top");
+        top.appendChild(App.el("span", "doc-progress__done", (posted + ok) + " / " + total + " done"));
+        top.appendChild(App.el("span", "doc-progress__left", left + " left"));
+        box.appendChild(top);
+
+        var bar = App.el("div", "doc-progress__bar");
+        bar.appendChild(createProgressPart("doc-progress__posted", posted, total));
+        bar.appendChild(createProgressPart("doc-progress__ok", ok, total));
+        box.appendChild(bar);
+        return box;
+    }
+
+    function createProgressPart(className, count, total) {
+        var part = App.el("span", className);
+        part.style.width = (count / total * 100) + "%";
+        return part;
+    }
+
     function renderListSkeleton() {
         documentTableBody.textContent = "";
         for (var row = 0; row < 4; row += 1) {
             var tr = App.el("tr", "skeleton-row");
-            ["70%", "30%", "55%", "30%", "50%", "50%", "20%"].forEach(function (width) {
+            ["70%", "45%", "50%", "40%", "60%", "60%", "20%"].forEach(function (width) {
                 var cell = App.el("td");
                 var bar = App.el("span", "skeleton skeleton--line");
                 bar.style.width = width;
@@ -490,8 +533,7 @@
         if (!query) {
             return true;
         }
-        return String(item.original_filename || "").toLowerCase().indexOf(query) !== -1 ||
-            item.document_id.indexOf(query) !== -1;
+        return String(item.original_filename || "").toLowerCase().indexOf(query) !== -1;
     }
 
     function renderDocumentList() {
@@ -521,7 +563,7 @@
     }
 
     function createDocumentRow(item, index) {
-        var href = App.url("/review/" + encodeURIComponent(item.document_id));
+        var href = App.url("/batch/" + encodeURIComponent(item.document_id));
         var row = App.el("tr", "doc-row");
         row.setAttribute("data-href", href);
         row.style.animationDelay = Math.min(index * 30, 300) + "ms";
@@ -537,34 +579,36 @@
         link.href = href;
         link.title = item.original_filename;
         textWrap.appendChild(link);
-        var documentIdText = App.el("span", "doc-row__id", item.document_id);
-        documentIdText.title = "Document ID";
-        textWrap.appendChild(documentIdText);
+        if (item.first_upload_date) {
+            var firstUpload = App.formatDateTime(item.first_upload_date);
+            var duplicate = App.el("span", "doc-row__duplicate");
+            duplicate.appendChild(App.icon("warning"));
+            duplicate.appendChild(document.createTextNode("Duplicate · first uploaded " + firstUpload));
+            duplicate.title = "A file with this name was already uploaded on " + firstUpload + ".";
+            textWrap.appendChild(duplicate);
+        }
         fileWrap.appendChild(textWrap);
         fileCell.appendChild(fileWrap);
 
-        var dateCell = App.el("td", "doc-row__date", App.formatRelativeTime(item.creation_date));
-        dateCell.title = App.formatDateTime(item.creation_date);
-        var pagesCell = App.el("td", "doc-table__num", item.page_count);
+        var dateCell = App.el("td", "doc-row__date", App.formatDateTime(item.creation_date));
+
+        var dpiCell = App.el("td", "doc-row__date", item.dpi ? item.dpi + " DPI" : DASH);
         var review = item.review || {};
-        var moreText = review.invoice_count > 1 ? "  +" + (review.invoice_count - 1) + " more" : "";
-        var supplierCell = App.el("td", "doc-row__supplier", review.vendor_name || DASH);
-        supplierCell.title = review.vendor_name || "";
-        var invoiceCell = App.el("td", null, (review.invoice_number || DASH) + moreText);
-        var totalCell = App.el("td", "doc-table__num", review.total_due ? formatMoney(review.total_due) : DASH);
+        var invoiceCount = review.invoice_count || 0;
+
+        var invoiceText = DASH;
+        if (invoiceCount > 0) {
+            invoiceText = invoiceCount + (invoiceCount === 1 ? " invoice" : " invoices");
+        }
+        var invoiceCell = App.el("td", null, invoiceText);
 
         var ocrNames = { done: "completed", failed: "failed", queued: "queued", running: "running" };
         var ocrCell = App.el("td");
         ocrCell.appendChild(App.createStatusBadge(item.ocr_status ? (ocrNames[item.ocr_status] || item.ocr_status) : "not_started"));
 
         var reviewCell = App.el("td");
-        if (review.status) {
-            reviewCell.appendChild(App.createStatusBadge(review.status));
-            if (review.invoice_count > 1) {
-                var countText = App.el("span", "text-muted", " " + review.saved_count + " / " + review.invoice_count + " saved");
-                countText.title = review.invoice_count + " invoices: " + review.saved_count + " saved, " + (review.draft_count || 0) + " draft";
-                reviewCell.appendChild(countText);
-            }
+        if (invoiceCount > 0) {
+            reviewCell.appendChild(createProgress(review));
         } else {
             reviewCell.appendChild(App.el("span", "text-muted", DASH));
         }
@@ -581,7 +625,7 @@
         actions.appendChild(deleteButton);
         actions.appendChild(App.icon("chevron-right", "doc-row__chevron"));
 
-        [fileCell, supplierCell, invoiceCell, totalCell, dateCell, pagesCell, ocrCell, reviewCell, actionsCell].forEach(function (cell) {
+        [fileCell, invoiceCell, dateCell, dpiCell, ocrCell, reviewCell, actionsCell].forEach(function (cell) {
             row.appendChild(cell);
         });
         return row;
@@ -651,8 +695,10 @@
         state.document = { original_filename: info.original_filename, ocr: ocr };
         state.pages = [];
         for (var number = 1; number <= count; number++) {
-            state.pages.push({ page_number: number, image_url: documentUrl("/pages/" + number), ocr_status: pageOcrStatus(ocr, number) });
+            var imageUrl = documentUrl("/pages/" + number) + "?v=" + encodeURIComponent(info.last_update_date || "");
+            state.pages.push({ page_number: number, image_url: imageUrl, ocr_status: pageOcrStatus(ocr, number) });
         }
+        deletePageButton.hidden = count <= 1;
         reviewFilename.textContent = info.original_filename;
         reviewFilename.title = info.original_filename;
         document.title = info.original_filename + " | Invoice Review";
@@ -836,8 +882,8 @@
     }
 
     function updateClearButton(key) {
-        if (key === "po_number") {
-            showLinePo();
+        if (HEADER_TO_LINES.indexOf(key) !== -1) {
+            fillLineColumn(key);
         }
         var field = fields[key];
         if (field.clear) {
@@ -877,50 +923,168 @@
         return formatMoney(number.toFixed(2));
     }
 
-    function addTotal(box, label, text) {
-        var item = App.el("div", "review-totals__item");
-        item.appendChild(App.el("span", "text-muted", label));
-        item.appendChild(App.el("strong", null, text));
-        box.appendChild(item);
+    function quantityText(number) {
+        return number.toLocaleString("en-US", { maximumFractionDigits: 2 });
+    }
+
+    function summaryItem(label, text) {
+        var item = App.el("span", "line-summary__item");
+        item.appendChild(App.el("span", "line-summary__label", label));
+        item.appendChild(App.el("strong", "line-summary__value", text));
+        return item;
+    }
+
+    function summaryResult(kind, iconName, text) {
+        var result = App.el("span", "result result--" + kind + " line-summary__result");
+        result.appendChild(App.icon(iconName, "icon--sm"));
+        result.appendChild(App.el("span", null, text));
+        return result;
+    }
+
+    function matchResult(linesValue, billValue) {
+        if (!billValue) {
+            return summaryResult("warn", "warning", "Enter Value excl. Tax to compare");
+        }
+        var difference = linesValue - billValue;
+        if (Math.abs(difference) <= 1) {
+            return summaryResult("ok", "check", "Matches Value excl. Tax");
+        }
+        var word = difference < 0 ? " less than " : " more than ";
+        return summaryResult("stop", "x", money(Math.abs(difference)) + word + "Value excl. Tax");
+    }
+
+    function lineProblem(line) {
+        var amount = numberOf(line.amount);
+        var quantity = numberOf(line.quantity);
+        var rate = numberOf(line.rate);
+        if (!String(line.description || "").trim()) {
+            return "Description is missing";
+        }
+        if (!amount) {
+            return "Value excl. Tax is missing";
+        }
+        if (quantity && rate && Math.abs(quantity * rate - amount) > 1) {
+            return "Quantity × Rate is " + money(quantity * rate) + ", not " + money(amount);
+        }
+        return "";
     }
 
     function renderTotals() {
-        var lines = 0;
-        var tax = 0;
-        for (var i = 0; i < state.lines.length; i++) {
-            lines += numberOf(state.lines[i].amount);
-            tax += numberOf(state.lines[i].sales_tax);
-        }
-        var discount = numberOf(fields.discount.input.value);
-        var furtherTax = numberOf(fields.further_tax.input.value);
-        var billTotal = numberOf(fields.total_due.input.value);
-        var total = lines + tax + furtherTax - discount;
-
-        var box = byId("review-totals");
+        var box = byId("line-summary");
         box.textContent = "";
-        addTotal(box, "Lines", money(lines));
-        addTotal(box, "Sales tax", money(tax));
-        addTotal(box, "Discount", discount ? money(discount) : "");
-        addTotal(box, "Further tax", furtherTax ? money(furtherTax) : "");
-        addTotal(box, "Total", money(total));
-
-        var result = App.el("div", "review-totals__item");
-        var badge;
-        var reason;
-        if (Math.abs(total - billTotal) <= 1) {
-            badge = App.el("span", "result result--ok");
-            badge.appendChild(App.icon("check", "icon--sm"));
-            badge.appendChild(App.el("span", null, "OK"));
-            reason = "Same as the bill total";
-        } else {
-            badge = App.el("span", "result result--stop");
-            badge.appendChild(App.icon("x", "icon--sm"));
-            badge.appendChild(App.el("span", null, "Stop"));
-            reason = "Bill total is " + money(billTotal);
+        box.hidden = state.lines.length === 0;
+        if (box.hidden) {
+            return;
         }
-        result.appendChild(badge);
-        result.appendChild(App.el("small", "text-muted", reason));
-        box.appendChild(result);
+
+        var linesValue = 0;
+        var quantity = 0;
+        var problems = [];
+        for (var i = 0; i < state.lines.length; i++) {
+            linesValue += numberOf(state.lines[i].amount);
+            quantity += numberOf(state.lines[i].quantity);
+            var problem = lineProblem(state.lines[i]);
+            if (problem) {
+                problems.push("Line " + (i + 1) + ": " + problem);
+            }
+        }
+
+        var row = App.el("div", "line-summary__row");
+        if (quantity) {
+            row.appendChild(summaryItem("Total Qty", quantityText(quantity)));
+        }
+        row.appendChild(summaryItem("Lines Value excl. Tax", money(linesValue)));
+        row.appendChild(matchResult(linesValue, numberOf(fields.subtotal.input.value)));
+        box.appendChild(row);
+
+        if (problems.length === 0) {
+            return;
+        }
+        var list = App.el("ul", "line-summary__problems");
+        for (var p = 0; p < problems.length && p < 3; p++) {
+            var item = App.el("li");
+            item.appendChild(App.icon("warning", "icon--sm"));
+            item.appendChild(App.el("span", null, problems[p]));
+            list.appendChild(item);
+        }
+        if (problems.length > 3) {
+            list.appendChild(App.el("li", "line-summary__more", "and " + (problems.length - 3) + " more"));
+        }
+        box.appendChild(list);
+    }
+
+    function missingValues() {
+        var missing = [];
+        OK_HEADER_FIELDS.forEach(function (field) {
+            if (!fields[field[0]].input.value.trim()) {
+                missing.push({ label: field[1], key: field[0] });
+            }
+        });
+        if (state.lines.length === 0) {
+            missing.push({ label: "Line items", key: "lines" });
+        }
+        OK_LINE_FIELDS.forEach(function (field) {
+            var emptyLines = [];
+            state.lines.forEach(function (line, index) {
+                if (!String(line[field[0]] || "").trim()) {
+                    emptyLines.push(index + 1);
+                }
+            });
+            if (emptyLines.length === 0) {
+                return;
+            }
+            var label = field[1];
+            if (emptyLines.length < state.lines.length) {
+                label += " (line " + emptyLines.join(", ") + ")";
+            }
+            missing.push({ label: label, key: field[0], line: emptyLines[0] - 1 });
+        });
+        return missing;
+    }
+
+    function renderMissing() {
+        var bar = byId("missing-bar");
+        bar.textContent = "";
+        bar.hidden = !state.data;
+        if (bar.hidden) {
+            return;
+        }
+        var missing = missingValues();
+        if (missing.length === 0) {
+            bar.className = "missing-bar is-ok";
+            bar.appendChild(App.icon("check", "icon--sm"));
+            bar.appendChild(App.el("span", null, "All required values filled"));
+            return;
+        }
+        bar.className = "missing-bar";
+        bar.appendChild(App.icon("alert", "icon--sm"));
+        bar.appendChild(App.el("span", "missing-bar__title", "Missing:"));
+        missing.forEach(function (item) {
+            var button = App.el("button", "missing-bar__item", item.label);
+            button.type = "button";
+            button.title = "Go to " + item.label;
+            button.addEventListener("click", function () {
+                goToMissing(item);
+            });
+            bar.appendChild(button);
+        });
+    }
+
+    function goToMissing(item) {
+        var input;
+        if (fields[item.key]) {
+            input = fields[item.key].input;
+        } else if (item.key === "lines") {
+            input = addLineButton;
+        } else {
+            input = lineBody.querySelectorAll('input[data-col="' + item.key + '"]')[item.line];
+        }
+        if (!input || input.offsetParent === null) {
+            byId("line-table").scrollIntoView({ block: "center", behavior: "smooth" });
+            return;
+        }
+        input.scrollIntoView({ block: "center", behavior: "smooth" });
+        input.focus({ preventScroll: true });
     }
 
     function lineFormulas(row, tr) {
@@ -939,6 +1103,7 @@
 
     function setDirty(dirty) {
         renderTotals();
+        renderMissing();
         state.dirty = dirty;
         saveState.classList.toggle("is-dirty", dirty);
         saveState.textContent = dirty ? "Unsaved changes" : "";
@@ -967,6 +1132,11 @@
                 line[key] = item[key] || "";
             });
             return line;
+        });
+        HEADER_TO_LINES.forEach(function (key) {
+            if (!fields[key].input.value.trim()) {
+                setFieldValue(key, firstLineValue(key));
+            }
         });
         renderLines();
         FIELD_KEYS.forEach(resetNote);
@@ -1047,6 +1217,11 @@
         if (column.number) {
             input.inputMode = "decimal";
         }
+        if (HEADER_TO_LINES.indexOf(key) !== -1) {
+            input.readOnly = true;
+            input.tabIndex = -1;
+            input.title = "Same as the " + column.label + " in the header";
+        }
         return input;
     }
 
@@ -1075,36 +1250,39 @@
             lineBody.appendChild(row);
         });
         var count = state.lines.length;
-        showLinePo();
+        HEADER_TO_LINES.forEach(fillLineColumn);
         renderTotals();
+        renderMissing();
         lineEmpty.hidden = count !== 0;
         lineCount.textContent = count ? count + (count === 1 ? " item" : " items") : "";
         updateLineSelection();
     }
 
-    function splitNumbers(text) {
-        text = text.replace(/,/g, " ").trim();
-        if (text === "") {
-            return [];
+    function fillLineColumn(key) {
+        var value = fields[key].input.value.trim();
+        var inputs = lineBody.querySelectorAll('input[data-col="' + key + '"]');
+        for (var i = 0; i < state.lines.length; i++) {
+            state.lines[i][key] = value;
+            if (inputs[i]) {
+                inputs[i].value = value;
+            }
         }
-        return text.split(/\s+/);
     }
 
-    function showLinePo() {
-        var numbers = splitNumbers(fields.po_number.input.value);
-        var inputs = lineBody.querySelectorAll('input[data-col="po_number"]');
-        for (var i = 0; i < inputs.length; i++) {
-            var shown = numbers[i];
-            if (numbers.length === 1) {
-                shown = numbers[0];
+    function firstLineValue(key) {
+        for (var i = 0; i < state.lines.length; i++) {
+            var value = String(state.lines[i][key] || "").trim();
+            if (value) {
+                return value;
             }
-            inputs[i].placeholder = shown || "";
         }
+        return "";
     }
 
     function updateLineSelection() {
         var selected = state.lines.filter(function (line) { return line.selected; }).length;
         deleteLinesButton.disabled = selected === 0;
+        byId("delete-lines-text").textContent = selected ? "Delete (" + selected + ")" : "Delete";
         lineSelectAll.checked = state.lines.length > 0 && selected === state.lines.length;
         lineSelectAll.indeterminate = selected > 0 && selected < state.lines.length;
     }
@@ -1140,7 +1318,7 @@
     /* ---------------- 7. Click the page to fill a field ---------------- */
 
     function describeInput(input) {
-        if (!input) {
+        if (!input || input.readOnly) {
             return null;
         }
         var wrap = input.closest("[data-key]");
@@ -1268,6 +1446,9 @@
         var errors = [];
         var values = {};
         FIELD_KEYS.forEach(function (key) {
+            if (key === "grn_number") {
+                return;
+            }
             var result = readField(key);
             values[key] = result.value;
             if (result.error) {
@@ -1400,6 +1581,23 @@
         } catch (error) {
             console.warn("Label suggestions failed:", error);
         }
+    }
+
+    async function deletePage() {
+        var pageNumber = state.currentPage;
+        deletePageButton.disabled = true;
+        try {
+            await App.apiRequest(documentUrl("/pages/" + pageNumber), { method: "DELETE" });
+        } catch (error) {
+            deletePageButton.disabled = false;
+            App.showMessage(reviewMessage, "error", error.message);
+            App.toast({ type: "error", title: "Page not deleted", message: error.message });
+            return;
+        }
+        state.dirty = false;
+        var nextPage = Math.min(pageNumber, state.pages.length - 1);
+        window.history.replaceState(null, "", "#page=" + nextPage);
+        window.location.reload();
     }
 
     async function reextract() {
@@ -2042,6 +2240,7 @@
     postButton.addEventListener("click", postInvoice);
     postAllButton.addEventListener("click", postAllSaved);
     reextractButton.addEventListener("click", reextract);
+    deletePageButton.addEventListener("click", deletePage);
     runOcrButton.addEventListener("click", runOcr);
 
     tabDetails.addEventListener("click", function () { switchTab("details", false); });

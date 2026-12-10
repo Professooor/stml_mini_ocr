@@ -181,7 +181,6 @@ table {
     text-decoration: none;
 }
 
-/* Sapphire logo in the header */
 .brand__logo {
     display: flex;
     align-items: center;
@@ -199,7 +198,6 @@ table {
     height: 42px;
 }
 
-/* light theme shows the blue logo, dark theme shows the white one */
 .brand__logo-dark {
     display: none !important;
 }
@@ -1051,11 +1049,6 @@ table {
 
 /* ---------- Theme-aware solid buttons ---------- */
 :root {
-    --midnight: #0B1220;
-    --dark-navy: #111B2E;
-    --blue: #4776F5;
-    --blue-electric: #5B8CFF;
-    --indigo: #7867F8;
     --bg: #F5F7FB;
     --bg-accent: radial-gradient(900px 420px at 0% -10%, rgba(71, 118, 245, 0.07), transparent 62%),
                  radial-gradient(760px 380px at 100% -8%, rgba(120, 103, 248, 0.06), transparent 60%);
@@ -1077,8 +1070,6 @@ table {
     --knob: #FFFFFF;
     --primary-gradient: linear-gradient(135deg, #4776F5 0%, #5B8CFF 100%);
     --brand-gradient: linear-gradient(135deg, #4776F5 0%, #7867F8 100%);
-    --primary-glow: 0 1px 2px rgba(71, 118, 245, 0.3);
-    --gold: #4776F5;
     --success: #0F8A63;
     --success-soft: #EAF8F2;
     --success-border: #B5E6D2;
@@ -1095,7 +1086,6 @@ table {
     --header-border: #E5EAF2;
     --header-text: #172033;
     --header-muted: #68758A;
-    --header-hover: rgba(23, 32, 51, 0.06);
     --nav-active-bg: #FFFFFF;
     --nav-active-text: #172033;
     --nav-active-shadow: 0 1px 2px rgba(17, 27, 46, 0.08), 0 2px 6px -2px rgba(17, 27, 46, 0.12);
@@ -1120,12 +1110,6 @@ table {
     --btn-lo: rgba(17, 27, 46, 0.07);
     --btn-shadow: 0 1px 2px rgba(17, 27, 46, 0.1), 0 6px 14px -8px rgba(17, 27, 46, 0.28);
     --btn-shadow-hover: 0 2px 4px rgba(17, 27, 46, 0.12), 0 10px 20px -8px rgba(17, 27, 46, 0.34);
-    --btn-primary-top: #5f90ff;
-    --btn-primary-bottom: #3f6df0;
-    --btn-primary-glow: rgba(71, 118, 245, 0.62);
-    --btn-success-top: #22b585;
-    --btn-success-bottom: #0e8660;
-    --btn-success-glow: rgba(15, 138, 99, 0.55);
     --nav-pill-bg: linear-gradient(180deg, #ffffff 0%, #e9f0ff 100%);
     --nav-pill-hover-bg: linear-gradient(180deg, #ffffff 0%, #dde8ff 100%);
     --nav-pill-text: #2f5fe0;
@@ -1159,8 +1143,6 @@ table {
         --primary-ring: rgba(91, 140, 255, 0.35);
         --on-primary: #FFFFFF;
         --knob: #E8EDF7;
-        --primary-glow: 0 1px 2px rgba(0, 0, 0, 0.5);
-        --gold: #5B8CFF;
         --success: #3CCB9A;
         --success-soft: rgba(22, 164, 119, 0.12);
         --success-border: rgba(22, 164, 119, 0.35);
@@ -1177,7 +1159,6 @@ table {
         --header-border: #1E2B45;
         --header-text: #E8EDF7;
         --header-muted: #8795AE;
-        --header-hover: rgba(255, 255, 255, 0.07);
         --nav-active-bg: rgba(91, 140, 255, 0.18);
         --nav-active-text: #FFFFFF;
         --nav-active-shadow: inset 0 0 0 1px rgba(91, 140, 255, 0.35);
@@ -1192,8 +1173,6 @@ table {
         --btn-lo: rgba(0, 0, 0, 0.35);
         --btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 16px -10px rgba(0, 0, 0, 0.7);
         --btn-shadow-hover: 0 2px 4px rgba(0, 0, 0, 0.55), 0 12px 22px -10px rgba(0, 0, 0, 0.8);
-        --btn-primary-glow: rgba(91, 140, 255, 0.5);
-        --btn-success-glow: rgba(34, 181, 133, 0.42);
         --nav-pill-bg: linear-gradient(180deg, rgba(110, 155, 255, 0.3) 0%, rgba(71, 118, 245, 0.2) 100%);
         --nav-pill-hover-bg: linear-gradient(180deg, rgba(110, 155, 255, 0.38) 0%, rgba(71, 118, 245, 0.26) 100%);
         --nav-pill-text: #ffffff;
@@ -1227,8 +1206,6 @@ table {
     --primary-ring: rgba(91, 140, 255, 0.35);
     --on-primary: #FFFFFF;
     --knob: #E8EDF7;
-    --primary-glow: 0 1px 2px rgba(0, 0, 0, 0.5);
-    --gold: #5B8CFF;
     --success: #3CCB9A;
     --success-soft: rgba(22, 164, 119, 0.12);
     --success-border: rgba(22, 164, 119, 0.35);
@@ -1245,7 +1222,6 @@ table {
     --header-border: #1E2B45;
     --header-text: #E8EDF7;
     --header-muted: #8795AE;
-    --header-hover: rgba(255, 255, 255, 0.07);
     --nav-active-bg: rgba(91, 140, 255, 0.18);
     --nav-active-text: #FFFFFF;
     --nav-active-shadow: inset 0 0 0 1px rgba(91, 140, 255, 0.35);
@@ -1260,8 +1236,6 @@ table {
     --btn-lo: rgba(0, 0, 0, 0.35);
     --btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 16px -10px rgba(0, 0, 0, 0.7);
     --btn-shadow-hover: 0 2px 4px rgba(0, 0, 0, 0.55), 0 12px 22px -10px rgba(0, 0, 0, 0.8);
-    --btn-primary-glow: rgba(91, 140, 255, 0.5);
-    --btn-success-glow: rgba(34, 181, 133, 0.42);
     --nav-pill-bg: linear-gradient(180deg, rgba(110, 155, 255, 0.3) 0%, rgba(71, 118, 245, 0.2) 100%);
     --nav-pill-hover-bg: linear-gradient(180deg, rgba(110, 155, 255, 0.38) 0%, rgba(71, 118, 245, 0.26) 100%);
     --nav-pill-text: #ffffff;
@@ -1543,16 +1517,12 @@ table {
     margin-top: 10px;
 }
 
-/* ---------- Nav animation (calm, professional) ----------
-   A pill (glider) sits behind the current page link and glides smoothly to the link under the mouse.
-   A beam of light (blue -> violet -> gold) runs around the pill's border.
-   base.js adds the glider and the "has-glider" class; without JS the plain pill above is used. */
+/* ---------- Nav animation (calm, professional) ---------- */
 .app-nav {
     position: relative;
     isolation: isolate;
 }
 
-/* angle for the light beam on the pill border (lets the browser animate a conic gradient) */
 @property --nav-angle {
     syntax: "<angle>";
     inherits: false;
@@ -1569,7 +1539,6 @@ table {
     overflow: hidden;
     border: 1px solid transparent;
     border-radius: 10px;
-    /* top: pill colour, middle: solid base so the beam does not show through, bottom: the beam */
     background: var(--nav-pill-bg) padding-box,
     linear-gradient(var(--surface), var(--surface)) padding-box,
     conic-gradient(from var(--nav-angle), var(--nav-pill-border) 0deg, #4776F5 50deg, #7867F8 90deg,
@@ -1579,7 +1548,6 @@ table {
     animation: nav-glider-in 0.3s var(--ease), nav-beam 4s linear infinite;
 }
 
-/* one light sweep across the pill when the page opens */
 .app-nav__glider::before {
     content: "";
     position: absolute;
@@ -1589,7 +1557,6 @@ table {
     animation: nav-sweep 1.1s var(--ease) 0.25s;
 }
 
-/* small glowing line at the bottom of the pill */
 .app-nav__glider::after {
     content: "";
     position: absolute;
@@ -1610,7 +1577,6 @@ table {
     to   { transform: translateX(120%); }
 }
 
-/* glide only after the first position is set, so it does not fly in from the left */
 .app-nav.is-ready .app-nav__glider {
     transition: transform 0.35s var(--ease), width 0.35s var(--ease);
 }
@@ -1620,7 +1586,6 @@ table {
     transition: color 0.2s var(--ease);
 }
 
-/* the glider now draws the pill, so the links themselves stay clear */
 .app-nav.has-glider .app-nav__link:hover:not(.is-active),
 .app-nav.has-glider .app-nav__link.is-active,
 .app-nav.has-glider .app-nav__link.is-active:hover {
@@ -1663,53 +1628,7 @@ table {
     }
 }
 
-/* ---------- Header bottom line animation ----------
-   A soft beam of light (blue -> violet -> gold) travels along the header's bottom line.
-   ::after is the sharp 1px beam, ::before is a blurred copy that gives the glow. */
-.app-header::before,
-.app-header::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    background: linear-gradient(90deg, transparent 38%, #4776F5 45%, #7867F8 50%, #C9A227 55%, transparent 62%);
-    background-repeat: no-repeat;
-    background-size: 300% 100%;
-    pointer-events: none;
-    animation: header-beam 7s ease-in-out infinite;
-}
-
-.app-header::after {
-    bottom: -1px;
-    height: 1px;
-}
-
-.app-header::before {
-    bottom: -4px;
-    height: 7px;
-    opacity: 0.55;
-    filter: blur(5px);
-}
-
-/* background-position 100% puts the beam off the left side, 0% off the right side */
-@keyframes header-beam {
-    0%   { background-position: 100% 0; }
-    70%  { background-position: 0% 0; }
-    100% { background-position: 0% 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .app-header::before,
-    .app-header::after {
-        animation: none;
-        display: none;
-    }
-}
-
-/* ---------- Button hover animation (same feel as the nav pill) ----------
-   Every button keeps its own colours. On hover:
-   ::before  a beam of light (blue -> violet -> gold) runs around the border (uses --nav-angle / nav-beam above)
-   ::after   one light sweep across the button + a small glowing line at the bottom */
+/* ---------- Button hover animation (same feel as the nav pill) ---------- */
 .button,
 .app-logout,
 .theme-switch {
@@ -1728,7 +1647,6 @@ table {
     border-radius: inherit;
     background: conic-gradient(from var(--nav-angle), transparent 0deg, #4776F5 50deg, #7867F8 90deg,
         #C9A227 130deg, transparent 170deg, transparent 360deg);
-    /* the mask keeps only a 1px ring at the edge, so the beam looks like a border */
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     -webkit-mask-composite: xor;
     mask-composite: exclude;
@@ -1745,7 +1663,6 @@ table {
     inset: 0;
     z-index: -1;
     border-radius: inherit;
-    /* first layer: the light sweep (starts off the left side), second layer: the bottom glow line */
     background: linear-gradient(110deg, transparent 40%, rgba(255, 255, 255, 0.35) 50%, transparent 60%) 100% 0 / 300% 100% no-repeat,
     linear-gradient(90deg, transparent, var(--primary-solid), transparent) 50% 100% / 44% 2px no-repeat;
     opacity: 0;

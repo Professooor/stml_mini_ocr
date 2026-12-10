@@ -169,33 +169,19 @@
             return "-";
         }
         var date = new Date(isoText);
-        return isNaN(date.getTime())
-            ? isoText
-            : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-    }
-
-    function formatRelativeTime(isoText) {
-        var date = new Date(isoText);
-        if (!isoText || isNaN(date.getTime())) {
-            return "-";
+        if (isNaN(date.getTime())) {
+            return isoText;
         }
-        var seconds = Math.round((Date.now() - date.getTime()) / 1000);
-        if (seconds < 45) {
-            return "just now";
+        var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        var hours = date.getHours();
+        var amPm = hours >= 12 ? "PM" : "AM";
+        hours = hours % 12;
+        if (hours === 0) {
+            hours = 12;
         }
-        var minutes = Math.round(seconds / 60);
-        if (minutes < 60) {
-            return minutes + " min ago";
-        }
-        var hours = Math.round(minutes / 60);
-        if (hours < 24) {
-            return hours + " h ago";
-        }
-        var days = Math.round(hours / 24);
-        if (days < 7) {
-            return days + (days === 1 ? " day ago" : " days ago");
-        }
-        return date.toLocaleDateString(undefined, { dateStyle: "medium" });
+        var minutes = String(date.getMinutes()).padStart(2, "0");
+        return date.getDate() + " " + months[date.getMonth()] + " " + date.getFullYear()
+            + ", " + hours + ":" + minutes + " " + amPm;
     }
 
     function formatSeconds(seconds) {
@@ -317,7 +303,6 @@
         }
 
         moveTo(active);
-        // turn on the slide only after the first position, so the pill does not fly in from the left
         window.requestAnimationFrame(function () {
             nav.classList.add("is-ready");
         });
@@ -332,7 +317,6 @@
             links[i].addEventListener("blur", backToActive);
         }
         nav.addEventListener("mouseleave", backToActive);
-        // link widths change when fonts finish loading or the window is resized
         window.addEventListener("load", backToActive);
         window.addEventListener("resize", backToActive);
     }
@@ -408,7 +392,6 @@
         fillFields: fillFields,
         formatBytes: formatBytes,
         formatDateTime: formatDateTime,
-        formatRelativeTime: formatRelativeTime,
         formatSeconds: formatSeconds,
         formatPercent: formatPercent,
         statusLabel: statusLabel,

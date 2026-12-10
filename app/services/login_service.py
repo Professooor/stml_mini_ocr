@@ -126,7 +126,6 @@ def check_match_type(match_type):
 
 
 def change_match_type(user, match_type):
-    """Switch PO Matching <-> Others without logging in again. Same responsibility and org."""
     check_match_type(match_type)
     if user["responsibility"] is None:
         raise ServiceError("Select a responsibility first.", 400, "RESPONSIBILITY_NOT_SELECTED")

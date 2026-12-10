@@ -100,7 +100,7 @@ def saved_invoice(client):
     document_id = upload_pdf(client, [["x"]])
     fake_ocr(document_id, [BILL_PAGE])
     url = f"/api/documents/{document_id}/invoice-data"
-    client.put(f"{url}/pages/1", json={"values": {}, "status": "saved"})
+    client.put(f"{url}/pages/1", json={"values": {"subtotal": "1000.00"}, "status": "saved"})
     return document_id, url
 
 

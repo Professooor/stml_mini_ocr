@@ -42,11 +42,12 @@ def test_invoice_data_save_draft_and_saved(client):
     draft = client.put(f"{url}/pages/1", json={"values": {"po_number": "PO-7"}, "status": "draft"})
     assert draft.json()["data"]["status"] == "draft"
 
-    missing = client.put(f"{url}/pages/1", json={"values": {"total_due": None}, "status": "saved"})
+    missing = client.put(f"{url}/pages/1", json={"values": {"invoice_date": None}, "status": "saved"})
     assert missing.status_code == 400
-    assert missing.json()["error"]["details"]["missing"] == ["total_due"]
+    assert missing.json()["error"]["details"]["missing"] == ["subtotal"]
 
-    saved = client.put(f"{url}/pages/1", json={"values": {"total_due": "1180.00"}, "status": "saved"})
+    saved = client.put(f"{url}/pages/1", json={"values": {"invoice_date": "2025-01-15", "subtotal": "1000.00", "total_due": None},
+                                               "status": "saved"})
     assert saved.json()["data"]["status"] == "saved"
     assert saved.json()["data"]["extracted"]["po_number"] is None
 
